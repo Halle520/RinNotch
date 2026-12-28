@@ -1811,7 +1811,53 @@ struct SystemView: View {
         }
     }
 
+    @State private var storage: StorageUsage?
+
     var body: some View {
+        VStack(spacing: 8) {
+            gauges
+            storageBar
+        }
+        .onAppear { mon.start() }
+        .onDisappear { mon.stop() }
+        .task {
+            while !Task.isCancelled {
+                storage = StorageUsage.startupVolume()
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
+    }
+
+    private var storageBar: some View {
+        let tint: Color = (storage?.fraction ?? 0) >= 0.9 ? .orange : .mint
+        return HStack(spacing: 10) {
+            Label(L("Ổ khởi động", "Startup disk"), systemImage: "internaldrive.fill")
+                .foregroundStyle(tint)
+            if let storage {
+                ProgressView(value: storage.fraction)
+                    .progressViewStyle(.linear)
+                    .tint(tint)
+                    .accessibilityHidden(true)
+                let used = storage.used.formatted(.byteCount(style: .file))
+                let total = storage.total.formatted(.byteCount(style: .file))
+                let free = storage.free.formatted(.byteCount(style: .file))
+                Text(L("Đã dùng \(used) / \(total)", "\(used) used of \(total)"))
+                Text(L("Còn \(free)", "\(free) free")).foregroundStyle(tint)
+            } else {
+                Spacer()
+                Text(L("Không đọc được dung lượng", "Storage unavailable")).foregroundStyle(.secondary)
+            }
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .monospacedDigit()
+        .lineLimit(1)
+        .padding(.horizontal, 12)
+        .frame(height: 34)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.07)))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var gauges: some View {
         HStack(spacing: 10) {
             RingTile(title: "CPU", value: mon.cpu / 100, text: String(format: "%.0f%%", mon.cpu),
                      detail: L("đang dùng", "in use"), colors: [Color.cyan, Color.blue])
@@ -1838,8 +1884,6 @@ struct SystemView: View {
             .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.07)))
             .hoverCard(tint: .blue)
         }
-        .onAppear { mon.start() }
-        .onDisappear { mon.stop() }
     }
 
     var levelIndex: Int {
@@ -4711,8 +4755,8 @@ enum TipTopic: String, CaseIterable, Identifiable {
                              "Needs Accessibility. macOS 15+ also has Fn + ⌃ + arrow keys for tiling, so RinNotch doesn't add its own shortcut per layout.")),
         ]
         case .system: return [
-            ("gauge.with.dots.needle.33percent", L("Xem CPU, RAM, tốc độ mạng, mức nhiệt và pin.",
-                                                  "Shows CPU, memory, network speed, thermal state and battery.")),
+            ("gauge.with.dots.needle.33percent", L("Xem CPU, RAM, dung lượng ổ khởi động, tốc độ mạng, mức nhiệt và pin.",
+                                                  "Shows CPU, memory, startup disk usage, network speed, thermal state and battery.")),
             ("leaf", L("Chỉ đo khi mục này đang mở, không chạy ngầm.",
                       "Only measures while this section is open.")),
         ]

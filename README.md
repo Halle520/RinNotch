@@ -16,7 +16,7 @@ Trang tải và hướng dẫn cài có hình: https://phuocrin.com/rinnotch/
 - **Dịch nhanh**: bôi đen chữ ở app bất kỳ rồi bấm ⌃⇧8, tai thỏ hiện bản dịch (Việt ⇄ Anh hoặc 10 ngôn ngữ khác), chép hoặc thay luôn chỗ vừa chọn. Dịch trên máy bằng bộ dịch của macOS 15+; macOS 14 có nút mở Google Dịch.
 - **Ghi chú nhanh**: Enter xuống dòng, ⌘ Enter lưu vào app Notes (thư mục RinNotch). Danh sách Gần đây xoá được từng dòng (rê chuột → ✕, hoặc chuột phải) hay xoá hết, có Hoàn tác; chỉ xoá trong RinNotch, app Notes giữ nguyên. Ghi chú đã lưu tự rời danh sách sau 30 ngày (đổi 7 / 90 ngày hoặc tắt trong Cài đặt).
 - **Hẹn giờ**: bấm giờ từ 00:00:00 hoặc đếm ngược 1 phút tới 1 giờ, hết giờ có chuông.
-- **Hệ thống**: CPU, RAM, tốc độ mạng, mức nhiệt (chỉ đo khi mở mục này).
+- **Hệ thống**: CPU, RAM, dung lượng ổ khởi động (đã dùng, còn trống, tổng), tốc độ mạng, mức nhiệt (chỉ đo khi mở mục này).
 - **Thông báo thả xuống**: tai nghe kết nối (kèm % pin AirPods, icon đúng mẫu), cắm / rút sạc, pin yếu 20% và 10%, mất mạng và có mạng lại.
 - **Tiến trình tải về**: tải bằng Safari, Chrome (và trình duyệt nhân Chromium) hoặc nhận AirDrop vào thư mục Tải về thì hai bên tai thỏ hiện % và tốc độ; rê chuột vào là Kệ file có thẻ đang tải (thanh %, tốc độ, thời gian còn lại; bấm để mở trình duyệt, nút huỷ tải, Hiện trong Finder); tải xong file tự nằm trên Kệ (tắt được). Đọc từ tiến trình file mà Finder dùng, không đọc nội dung file. Tải lên (upload) thì macOS không cho app khác xem nên không có.
 - **Ghi âm**: app nào đang dùng micro thì hiện icon app, thời gian cộng dồn qua các lần tạm dừng và sóng âm.
