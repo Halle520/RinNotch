@@ -2,7 +2,7 @@
 # build.sh truyền đường dẫn app vào qua -D app=...
 import os.path
 
-app = defines.get("app", "build/RinNotch.app")  # noqa: F821 (dmgbuild tự cung cấp 'defines')
+app = defines.get("app", "build/Notcha.app")  # noqa: F821 (dmgbuild tự cung cấp 'defines')
 appname = os.path.basename(app)
 
 format = "UDZO"
@@ -10,7 +10,7 @@ filesystem = "HFS+"
 
 files = [app]
 
-# Ổ đĩa khi mở .dmg cũng mang icon RinNotch.
+# Ổ đĩa khi mở .dmg cũng mang icon Notcha.
 _icns = os.path.join(app, "Contents", "Resources", "AppIcon.icns")
 if os.path.exists(_icns):
     icon = _icns

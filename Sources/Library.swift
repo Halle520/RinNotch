@@ -580,7 +580,7 @@ final class LibraryWindow: NSObject, NSWindowDelegate {
             p.titlebarAppearsTransparent = true
             // Hàng tiêu đề riêng như cửa sổ khác: ba nút bên trái, tên ở giữa.
             p.titleVisibility = .visible
-            p.title = L("RinNotch · Bảng lớn", "RinNotch · Big Board")
+            p.title = L("Notcha · Bảng lớn", "Notcha · Big Board")
             p.delegate = self
             p.isOpaque = false
             p.backgroundColor = .clear
@@ -671,7 +671,7 @@ struct BigNotesView: View {
                 }
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.black.opacity(0.25)))
                 HStack {
-                    Text(m.noteStatus ?? L("Lưu vào app Ghi chú, thư mục RinNotch", "Save to the Notes app, RinNotch folder"))
+                    Text(m.noteStatus ?? L("Lưu vào app Ghi chú, thư mục Notcha", "Save to the Notes app, Notcha folder"))
                         .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).lineLimit(2)
                     if m.noteUndo != nil {
                         Button(L("Hoàn tác", "Undo")) { m.undoNoteDelete() }
@@ -707,7 +707,7 @@ struct BigNotesView: View {
                                         .foregroundStyle(n.savedToNotes ? Color.green : Color.white.opacity(0.4))
                                     Text(n.date, style: .relative)
                                     Spacer()
-                                    Button(L("Chép", "Copy")) { ClipboardWatcher.shared?.copyText(n.text, source: L("RinNotch · Ghi chú", "RinNotch · Notes")) }
+                                    Button(L("Chép", "Copy")) { ClipboardWatcher.shared?.copyText(n.text, source: L("Notcha · Ghi chú", "Notcha · Notes")) }
                                         .buttonStyle(HoverPlain()).foregroundStyle(Color.accentColor)
                                     Button(L("Xoá", "Remove")) { m.deleteNote(n.id) }
                                         .buttonStyle(HoverPlain()).foregroundStyle(.white.opacity(0.6))
@@ -735,8 +735,8 @@ struct BigNotesView: View {
     private var keepNote: String {
         let days = Prefs.noteKeepDays
         return days > 0
-            ? L("Chỉ xoá trong RinNotch, app Notes giữ nguyên. Ghi chú đã lưu tự rời danh sách sau \(days) ngày.",
+            ? L("Chỉ xoá trong Notcha, app Notes giữ nguyên. Ghi chú đã lưu tự rời danh sách sau \(days) ngày.",
                 "Removing here never touches Notes. Saved notes leave this list after \(days) days.")
-            : L("Chỉ xoá trong RinNotch, app Notes giữ nguyên.", "Removing here never touches Notes.")
+            : L("Chỉ xoá trong Notcha, app Notes giữ nguyên.", "Removing here never touches Notes.")
     }
 }

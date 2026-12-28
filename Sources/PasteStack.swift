@@ -83,7 +83,7 @@ final class PasteStack {
             // Đang bung thì banner không hiện được: thu lại trước.
             if m.expanded { AppDelegate.shared?.controller.collapse() }
             m.showTransient(.message(symbol: "hand.raised", title: L("Copy liên tục cần quyền Trợ năng", "Paste Stack needs Accessibility access"),
-                                     detail: L("Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng → RinNotch", "System Settings → Privacy & Security → Accessibility → RinNotch")), seconds: 5)
+                                     detail: L("Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng → Notcha", "System Settings → Privacy & Security → Accessibility → Notcha")), seconds: 5)
             return
         }
         guard installPasteTap() else { return }

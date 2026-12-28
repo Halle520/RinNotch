@@ -2485,9 +2485,9 @@ struct NoteRow: View {
         .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(hover ? 0.08 : 0)))
         .contentShape(Rectangle())
         .onHover { h in withAnimation(HoverAnim.bounce) { hover = h } }
-        .help(note.savedToNotes ? "" : L("Chưa lưu được vào Notes: ghi chú này chỉ còn trong RinNotch", "Not saved to Notes: this note only exists in RinNotch"))
+        .help(note.savedToNotes ? "" : L("Chưa lưu được vào Notes: ghi chú này chỉ còn trong Notcha", "Not saved to Notes: this note only exists in Notcha"))
         .contextMenu {
-            Button(L("Sao chép", "Copy")) { ClipboardWatcher.shared?.copyText(note.text, source: L("RinNotch · Ghi chú", "RinNotch · Notes")) }
+            Button(L("Sao chép", "Copy")) { ClipboardWatcher.shared?.copyText(note.text, source: L("Notcha · Ghi chú", "Notcha · Notes")) }
             Divider()
             Button(L("Xoá khỏi danh sách", "Remove from List")) { m.deleteNote(note.id) }
             Button(L("Xoá hết danh sách", "Clear List")) { m.clearNotes() }
@@ -2524,8 +2524,8 @@ enum NotesSaver {
             "on run argv",
             "set t to read (POSIX file (item 1 of argv)) as «class utf8»",
             "tell application \"Notes\"",
-            "if not (exists folder \"RinNotch\") then make new folder with properties {name:\"RinNotch\"}",
-            "make new note at folder \"RinNotch\" with properties {body:t}",
+            "if not (exists folder \"Notcha\") then make new folder with properties {name:\"Notcha\"}",
+            "make new note at folder \"Notcha\" with properties {body:t}",
             "end tell",
             "end run",
         ]
@@ -2544,9 +2544,9 @@ enum NotesSaver {
                 if let i = m.notes.firstIndex(where: { $0.id == id }) { m.notes[i].savedToNotes = ok }
                 m.saveNotes()
                 if ok {
-                    m.noteStatus = L("Đã lưu vào Notes, thư mục RinNotch ✓", "Saved to Notes, RinNotch folder ✓")
+                    m.noteStatus = L("Đã lưu vào Notes, thư mục Notcha ✓", "Saved to Notes, Notcha folder ✓")
                 } else if msg.contains("-1743") || msg.lowercased().contains("not authorized") {
-                    m.noteStatus = L("Chưa có quyền: Cài đặt → Quyền riêng tư & Bảo mật → Tự động hoá → RinNotch → bật Notes. Ghi chú vẫn được giữ trong app.", "No permission yet: System Settings → Privacy & Security → Automation → RinNotch → turn on Notes. The note is still kept in the app.")
+                    m.noteStatus = L("Chưa có quyền: Cài đặt → Quyền riêng tư & Bảo mật → Tự động hoá → Notcha → bật Notes. Ghi chú vẫn được giữ trong app.", "No permission yet: System Settings → Privacy & Security → Automation → Notcha → turn on Notes. The note is still kept in the app.")
                 } else {
                     m.noteStatus = L("Chưa lưu được vào Notes, ghi chú vẫn được giữ trong app.", "Couldn\'t save to Notes; the note is still kept in the app.")
                 }
@@ -4037,7 +4037,7 @@ enum AppInfo {
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }
     static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?" }
     static let repoURL = URL(string: "https://github.com/PhuocRin/RinNotch")!
-    static let apiLatestRelease = URL(string: "https://api.github.com/repos/PhuocRin/RinNotch/releases/latest")!
+    static let apiLatestRelease = URL(string: "https://api.github.com/repos/Halle520/RinNotch/releases/latest")!
     static let webURL = URL(string: "https://phuocrin.com/rinnotch/")!
     static let youtubeURL = URL(string: "https://youtube.com/@phuocrin")!
     static let tiktokURL = URL(string: "https://www.tiktok.com/@phuocrinrin")!
@@ -4069,7 +4069,7 @@ enum AppInfo {
     /// Thông tin gửi kèm khi báo lỗi. Không có gì cá nhân.
     @MainActor
     static var diagnostics: String {
-        "RinNotch \(version) (\(build)) · \(macOS) · \(chip)\n"
+        "Notcha \(version) (\(build)) · \(macOS) · \(chip)\n"
             + L("Quyền micro", "Microphone") + ": " + permission(AVCaptureDevice.authorizationStatus(for: .audio))
             + " · " + L("Ký bằng chứng chỉ", "Certificate signed") + ": " + (UpdateSecurity.currentIsAdHoc ? L("không", "no") : L("có", "yes"))
     }
@@ -4230,7 +4230,7 @@ struct SettingsView: View {
         ScrollView(.vertical, showsIndicators: true) {
             VStack(spacing: 14) {
                 AppIconView(size: 64)
-                Text(L("Cài đặt RinNotch", "RinNotch Settings"))
+                Text(L("Cài đặt Notcha", "Notcha Settings"))
                     .font(.system(size: 22, weight: .bold, design: .rounded))
 
                 section(L("Cách mở tai thỏ", "How to open the notch")) {
@@ -4313,8 +4313,8 @@ struct SettingsView: View {
                             if Access.trusted != axTrusted { axTrusted = Access.trusted }
                         }
                     }
-                    Text(L("App toàn màn hình (Safari, video, Final Cut…) thì tai thỏ ẩn đi cho khỏi che nội dung. Rê chuột lên giữa mép trên rồi dừng một chút là mở (rê lướt lên để hiện thanh menu của app thì không bị mở nhầm), kéo file lên đó là mở Kệ file, phím tắt vẫn dùng được, thông báo thả xuống vẫn hiện. Đã cấp quyền Trợ năng thì RinNotch nhận ra app toàn màn hình chính xác hơn.",
-                           "While an app is full screen (Safari, video, Final Cut…) the notch hides so it doesn't cover content. Rest the pointer at the middle of the top edge for a moment to open it (passing over to reveal the app's menu bar won't open it), drag a file there to open the Shelf; shortcuts and drop-down alerts still work. With Accessibility access RinNotch detects full screen apps more reliably."))
+                    Text(L("App toàn màn hình (Safari, video, Final Cut…) thì tai thỏ ẩn đi cho khỏi che nội dung. Rê chuột lên giữa mép trên rồi dừng một chút là mở (rê lướt lên để hiện thanh menu của app thì không bị mở nhầm), kéo file lên đó là mở Kệ file, phím tắt vẫn dùng được, thông báo thả xuống vẫn hiện. Đã cấp quyền Trợ năng thì Notcha nhận ra app toàn màn hình chính xác hơn.",
+                           "While an app is full screen (Safari, video, Final Cut…) the notch hides so it doesn't cover content. Rest the pointer at the middle of the top edge for a moment to open it (passing over to reveal the app's menu bar won't open it), drag a file there to open the Shelf; shortcuts and drop-down alerts still work. With Accessibility access Notcha detects full screen apps more reliably."))
                         .noteText()
                 }
 
@@ -4382,8 +4382,8 @@ struct SettingsView: View {
                         }
                     }
                     Toggle(L("Xem trước tên trang của liên kết", "Show link titles"), isOn: $linkPreview)
-                    Text(L("Bật thì RinNotch mở trang của liên kết vừa chép để lấy tên trang. Link có mã riêng (đăng nhập, đặt lại mật khẩu, huỷ đăng ký…) được bỏ qua. Lịch sử chỉ nằm trong máy, thoát app là xoá; mục đã ghim thì được giữ lại.",
-                           "When on, RinNotch loads copied links to read the page title. Links with tokens (login, password reset, unsubscribe…) are skipped. History stays on this Mac and clears when you quit; pinned items are kept."))
+                    Text(L("Bật thì Notcha mở trang của liên kết vừa chép để lấy tên trang. Link có mã riêng (đăng nhập, đặt lại mật khẩu, huỷ đăng ký…) được bỏ qua. Lịch sử chỉ nằm trong máy, thoát app là xoá; mục đã ghim thì được giữ lại.",
+                           "When on, Notcha loads copied links to read the page title. Links with tokens (login, password reset, unsubscribe…) are skipped. History stays on this Mac and clears when you quit; pinned items are kept."))
                         .noteText()
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
@@ -4439,8 +4439,8 @@ struct SettingsView: View {
                         .frame(width: 170)
                         .onChange(of: noteKeepDays) { AppDelegate.shared?.model.pruneNotes() }
                     }
-                    Text(L("Danh sách Gần đây chỉ nằm trong RinNotch: xoá ở đây (rê chuột vào ghi chú → nút ✕, hoặc chuột phải) không xoá gì trong app Ghi chú, và xoá trong app Ghi chú cũng không làm mất dòng ở đây. Ghi chú chưa lưu được vào Ghi chú thì không tự xoá.",
-                           "The Recent list lives only in RinNotch: removing a note here (hover → ✕, or right-click) never deletes it in Notes, and deleting in Notes doesn't remove it here. Notes that failed to save to Notes are never auto-removed."))
+                    Text(L("Danh sách Gần đây chỉ nằm trong Notcha: xoá ở đây (rê chuột vào ghi chú → nút ✕, hoặc chuột phải) không xoá gì trong app Ghi chú, và xoá trong app Ghi chú cũng không làm mất dòng ở đây. Ghi chú chưa lưu được vào Ghi chú thì không tự xoá.",
+                           "The Recent list lives only in Notcha: removing a note here (hover → ✕, or right-click) never deletes it in Notes, and deleting in Notes doesn't remove it here. Notes that failed to save to Notes are never auto-removed."))
                         .noteText()
                 }
 
@@ -4524,10 +4524,10 @@ struct SupportView: View {
             Image(systemName: "heart.fill").font(.system(size: 34, weight: .semibold)).foregroundStyle(.pink)
             Text(L("Ủng hộ tác giả", "Support the author")).font(.system(size: 22, weight: .bold, design: .rounded))
             Text(qr != nil
-                 ? L("RinNotch miễn phí. Nếu app giúp ích cho bạn, bạn có thể ủng hộ Phước Rin bằng 1 trong 2 cách bên dưới.",
-                     "RinNotch is free. If it helps you, you can support Phước Rin in one of the two ways below.")
-                 : L("RinNotch miễn phí. Nếu app giúp ích cho bạn, bạn có thể ủng hộ Phước Rin qua PayPal.",
-                     "RinNotch is free. If it helps you, you can support Phước Rin via PayPal."))
+                 ? L("Notcha miễn phí. Nếu app giúp ích cho bạn, bạn có thể ủng hộ Phước Rin bằng 1 trong 2 cách bên dưới.",
+                     "Notcha is free. If it helps you, you can support Phước Rin in one of the two ways below.")
+                 : L("Notcha miễn phí. Nếu app giúp ích cho bạn, bạn có thể ủng hộ Phước Rin qua PayPal.",
+                     "Notcha is free. If it helps you, you can support Phước Rin via PayPal."))
                 .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -4562,7 +4562,7 @@ struct SupportView: View {
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).softCard()
 
-            Text(L("Cảm ơn bạn đã dùng RinNotch 💙", "Thanks for using RinNotch 💙")).noteText()
+            Text(L("Cảm ơn bạn đã dùng Notcha 💙", "Thanks for using Notcha 💙")).noteText()
         }
         .panelStyle(width: 360)
     }
@@ -4626,18 +4626,18 @@ enum TipTopic: String, CaseIterable, Identifiable {
         case .start: return [
             ("cursorarrow.rays", L("Rê chuột lên tai thỏ để mở, rê ra ngoài là tự thu lại. Máy không có tai thỏ thì rê lên giữa cạnh trên màn hình. App đang toàn màn hình thì tai thỏ ẩn đi: rê lên giữa mép trên rồi dừng một chút là mở, kéo file lên đó là mở Kệ file.",
                                   "Hover over the notch to open it, move away to close. On Macs without a notch, hover the middle of the top edge. While an app is full screen the notch hides: rest the pointer at the middle of the top edge to open it, or drag a file there to open the Shelf.")),
-            ("display.2", L("Màn hình không tai thỏ (MacBook đời cũ, màn hình rời, iPad làm màn hình phụ): RinNotch hiện viên thuốc giữa thanh menu, hoặc kiểu Liền mép trên giống tai thỏ MacBook Air M2 (Cài đặt → Kiểu). Có nhiều màn hình thì nó đi theo màn hình có chuột.",
-                           "Displays without a notch (older MacBooks, external monitors, iPad as a display): RinNotch shows a pill in the middle of the menu bar, or an Attached style like the MacBook Air M2 notch (Settings → Style). With several displays it follows the pointer.")),
+            ("display.2", L("Màn hình không tai thỏ (MacBook đời cũ, màn hình rời, iPad làm màn hình phụ): Notcha hiện viên thuốc giữa thanh menu, hoặc kiểu Liền mép trên giống tai thỏ MacBook Air M2 (Cài đặt → Kiểu). Có nhiều màn hình thì nó đi theo màn hình có chuột.",
+                           "Displays without a notch (older MacBooks, external monitors, iPad as a display): Notcha shows a pill in the middle of the menu bar, or an Attached style like the MacBook Air M2 notch (Settings → Style). With several displays it follows the pointer.")),
             ("tray.and.arrow.down", L("Kéo file thả lên tai thỏ là mở ngay Kệ file.",
                                      "Drop a file on the notch to open the file shelf.")),
             ("keyboard", L("⌃⇧1 → ⌃⇧9 mở thẳng từng mục (8 là Dịch nhanh, 9 là Cửa sổ), bấm lại đúng phím đó để đóng. Đang mở thì bấm số 1–9 để chuyển mục. ⌃⇧0 mở bảng lớn.",
                           "⌃⇧1 → ⌃⇧9 open each section (8 is Translate, 9 is Windows); press it again to close. While open, press 1–9 to switch. ⌃⇧0 opens the big board.")),
             ("hand.point.up.left", L("Cài đặt → Cách mở tai thỏ: Rê chuột, Phím tắt hoặc Cả hai. Đổi từng phím tắt cũng ở đó.",
                                     "Settings → How to open: Hover, Shortcut or Both. You can change each shortcut there too.")),
-            ("eye.slash", L("⌥⌘N để ẩn / hiện RinNotch. Esc để thu tai thỏ lại.",
-                           "⌥⌘N hides / shows RinNotch. Esc closes the notch.")),
-            ("menubar.rectangle", L("Biểu tượng RinNotch trên thanh menu: Cài đặt, Mở mục, Kiểm tra cập nhật, Báo lỗi.",
-                                   "The RinNotch menu bar icon has Settings, Open, Check for Updates and Report a Bug.")),
+            ("eye.slash", L("⌥⌘N để ẩn / hiện Notcha. Esc để thu tai thỏ lại.",
+                           "⌥⌘N hides / shows Notcha. Esc closes the notch.")),
+            ("menubar.rectangle", L("Biểu tượng Notcha trên thanh menu: Cài đặt, Mở mục, Kiểm tra cập nhật, Báo lỗi.",
+                                   "The Notcha menu bar icon has Settings, Open, Check for Updates and Report a Bug.")),
             ("questionmark.circle", L("Bánh răng trên tai thỏ mở Cài đặt. Nút ? mở mẹo của mục đang xem. Trái tim là Ủng hộ tác giả.",
                                      "The gear in the notch opens Settings. The ? button opens tips for the current section. The heart is Support the author.")),
         ]
@@ -4648,10 +4648,10 @@ enum TipTopic: String, CaseIterable, Identifiable {
                              "Play / pause, previous / next. Click the progress bar to jump to that point.")),
             ("rectangle.split.3x1", L("Đang phát thì tai thỏ hiện gọn hai bên, không cần mở ra. Tắt trong Cài đặt nếu không thích.",
                                      "While playing, the notch shows a compact view on both sides. Turn it off in Settings.")),
-            ("arrow.triangle.2.circlepath", L("macOS chỉ chọn một app \"Đang phát\". App đó dừng mà Music hoặc Spotify đang phát thì RinNotch tự chuyển qua.",
-                                             "macOS picks one \"Now Playing\" app. If it pauses while Music or Spotify plays, RinNotch switches over.")),
+            ("arrow.triangle.2.circlepath", L("macOS chỉ chọn một app \"Đang phát\". App đó dừng mà Music hoặc Spotify đang phát thì Notcha tự chuyển qua.",
+                                             "macOS picks one \"Now Playing\" app. If it pauses while Music or Spotify plays, Notcha switches over.")),
             ("lock.shield", L("Lần đầu macOS có thể hỏi quyền điều khiển Music / Spotify, bấm Cho phép.",
-                             "macOS may ask to let RinNotch control Music / Spotify the first time. Click Allow.")),
+                             "macOS may ask to let Notcha control Music / Spotify the first time. Click Allow.")),
         ]
         case .shelf: return [
             ("tray.and.arrow.down", L("Thả file lên tai thỏ để giữ tạm. App chỉ nhớ vị trí file, không sao chép thêm bản nào.",
@@ -4701,16 +4701,16 @@ enum TipTopic: String, CaseIterable, Identifiable {
         ]
         case .notes: return [
             ("return", L("Enter để xuống dòng như bình thường.", "Enter adds a new line.")),
-            ("command", L("⌘ Enter hoặc nút Lưu vào Notes để lưu vào app Ghi chú, thư mục RinNotch.",
-                         "⌘ Enter or Save to Notes saves it to the Notes app, in a RinNotch folder.")),
-            ("lock.shield", L("Lần đầu macOS hỏi quyền cho RinNotch dùng Ghi chú, bấm Cho phép.",
-                             "macOS asks to let RinNotch use Notes the first time. Click Allow.")),
+            ("command", L("⌘ Enter hoặc nút Lưu vào Notes để lưu vào app Ghi chú, thư mục Notcha.",
+                         "⌘ Enter or Save to Notes saves it to the Notes app, in a Notcha folder.")),
+            ("lock.shield", L("Lần đầu macOS hỏi quyền cho Notcha dùng Ghi chú, bấm Cho phép.",
+                             "macOS asks to let Notcha use Notes the first time. Click Allow.")),
             ("arrow.up.left.and.arrow.down.right", L("⌘C, ⌘V, ⌘A, ⌘Z dùng được trong ô gõ. Nút ⤢ mở ô ghi chú cỡ lớn trong bảng lớn.",
                                                     "⌘C, ⌘V, ⌘A, ⌘Z work while typing. The ⤢ button opens a big notes editor in the big board.")),
             ("pin", L("Đang gõ thì tai thỏ không tự thu lại. Bấm ra ngoài hoặc Esc để đóng.",
                      "The notch stays open while you type. Click outside or press Esc to close.")),
-            ("xmark.circle", L("Rê chuột vào một ghi chú trong Gần đây rồi bấm ✕ (hoặc chuột phải) để xoá khỏi danh sách. Chỉ xoá trong RinNotch, app Ghi chú giữ nguyên; lỡ tay thì bấm Hoàn tác.",
-                              "Hover a note in Recent and click ✕ (or right-click) to remove it from the list. It's only removed in RinNotch, never in Notes; click Undo if you slip.")),
+            ("xmark.circle", L("Rê chuột vào một ghi chú trong Gần đây rồi bấm ✕ (hoặc chuột phải) để xoá khỏi danh sách. Chỉ xoá trong Notcha, app Ghi chú giữ nguyên; lỡ tay thì bấm Hoàn tác.",
+                              "Hover a note in Recent and click ✕ (or right-click) to remove it from the list. It's only removed in Notcha, never in Notes; click Undo if you slip.")),
             ("calendar.badge.clock", L("Ghi chú đã lưu tự rời danh sách sau 30 ngày. Đổi trong Cài đặt → Ghi chú.",
                                       "Saved notes leave the list after 30 days. Change it in Settings → Notes.")),
         ]
@@ -4737,8 +4737,8 @@ enum TipTopic: String, CaseIterable, Identifiable {
                                         "Select text in any app and press ⌃⇧8. Vietnamese goes to English, everything else to Vietnamese.")),
             ("arrow.left.arrow.right", L("Thay chỗ chọn: đưa bản dịch vào đúng chỗ vừa bôi đen. Sao chép: chép bản dịch.",
                                         "Replace: puts the translation where your selection was. Copy: copies it.")),
-            ("hand.raised", L("Đọc chữ đang bôi đen cần quyền Trợ năng: Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng → RinNotch.",
-                             "Reading the selection needs Accessibility: System Settings → Privacy & Security → Accessibility → RinNotch.")),
+            ("hand.raised", L("Đọc chữ đang bôi đen cần quyền Trợ năng: Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng → Notcha.",
+                             "Reading the selection needs Accessibility: System Settings → Privacy & Security → Accessibility → Notcha.")),
             ("globe", L("Dịch bằng bộ dịch có sẵn của Mac, trên máy (macOS 15+). Lần đầu có thể cần tải gói ngôn ngữ ở Cài đặt → Chung → Ngôn ngữ & Vùng → Ngôn ngữ dịch.",
                        "Uses the Mac's built-in translator on-device (macOS 15+). You may need to download languages in Settings → General → Language & Region → Translation Languages.")),
         ]
@@ -4751,8 +4751,8 @@ enum TipTopic: String, CaseIterable, Identifiable {
                                       "Restore puts the windows you just moved back. Minimize sends the current window to the Dock.")),
             ("rectangle.stack.badge.minus", L("Thu nhỏ hết: cất mọi cửa sổ trên màn hình đang mở tai thỏ xuống Dock, màn hình kia giữ nguyên. Chuột phải nút này để thu nhỏ trên mọi màn hình. Bấm Trả lại là hiện lại đúng các cửa sổ đó.",
                                              "Minimize All sends every window on the display where the notch is open to the Dock; other displays stay as they are. Right-click it to minimize on every display. Restore brings exactly those windows back.")),
-            ("hand.raised", L("Cần quyền Trợ năng. macOS 15 trở lên cũng có phím Fn + ⌃ + mũi tên để xếp cửa sổ, nên RinNotch không gán thêm phím riêng cho từng kiểu.",
-                             "Needs Accessibility. macOS 15+ also has Fn + ⌃ + arrow keys for tiling, so RinNotch doesn't add its own shortcut per layout.")),
+            ("hand.raised", L("Cần quyền Trợ năng. macOS 15 trở lên cũng có phím Fn + ⌃ + mũi tên để xếp cửa sổ, nên Notcha không gán thêm phím riêng cho từng kiểu.",
+                             "Needs Accessibility. macOS 15+ also has Fn + ⌃ + arrow keys for tiling, so Notcha doesn't add its own shortcut per layout.")),
         ]
         case .system: return [
             ("gauge.with.dots.needle.33percent", L("Xem CPU, RAM, dung lượng ổ khởi động, tốc độ mạng, mức nhiệt và pin.",
@@ -4786,7 +4786,7 @@ struct TipsView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text(L("Mẹo dùng RinNotch", "RinNotch Tips")).font(.system(size: 22, weight: .bold, design: .rounded))
+            Text(L("Mẹo dùng Notcha", "Notcha Tips")).font(.system(size: 22, weight: .bold, design: .rounded))
 
             HStack(spacing: 6) {
                 ForEach(TipTopic.allCases) { t in
@@ -4825,8 +4825,8 @@ struct TipsView: View {
             .frame(maxWidth: .infinity, minHeight: 250, alignment: .topLeading)
             .softCard()
 
-            Text(L("Mở lại bất cứ lúc nào: biểu tượng RinNotch trên thanh menu → Mẹo dùng, hoặc nút ? trên tai thỏ.",
-                   "Open again anytime: RinNotch menu bar icon → Tips, or the ? button in the notch."))
+            Text(L("Mở lại bất cứ lúc nào: biểu tượng Notcha trên thanh menu → Mẹo dùng, hoặc nút ? trên tai thỏ.",
+                   "Open again anytime: Notcha menu bar icon → Tips, or the ? button in the notch."))
                 .noteText().multilineTextAlignment(.center)
         }
         .panelStyle(width: 700)
@@ -4839,7 +4839,7 @@ struct AboutView: View {
     var body: some View {
         VStack(spacing: 12) {
             AppIconView(size: 96)
-            Text("RinNotch").font(.system(size: 26, weight: .bold, design: .rounded))
+            Text("Notcha").font(.system(size: 26, weight: .bold, design: .rounded))
             Text(L("Phiên bản", "Version") + " \(AppInfo.version)")
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
             Text(L("Biến tai thỏ MacBook thành khu tiện ích nhỏ: nhạc, kệ file, bộ nhớ tạm, ghi chú, hẹn giờ và thông báo thả xuống.",
@@ -4898,14 +4898,14 @@ struct WelcomeView: View {
     var body: some View {
         VStack(spacing: 12) {
             AppIconView(size: 84)
-            Text(Welcome.isUpdate ? L("Cảm ơn bạn đã dùng RinNotch", "Thanks for using RinNotch")
-                                  : L("Chào mừng bạn đến với RinNotch", "Welcome to RinNotch"))
+            Text(Welcome.isUpdate ? L("Cảm ơn bạn đã dùng Notcha", "Thanks for using Notcha")
+                                  : L("Chào mừng bạn đến với Notcha", "Welcome to Notcha"))
                 .font(.system(size: 22, weight: .bold, design: .rounded)).multilineTextAlignment(.center)
             Text(Welcome.isUpdate
-                 ? L("Bạn đang dùng RinNotch \(AppInfo.version). App vẫn miễn phí, do Phước Rin tự làm.",
-                     "You're on RinNotch \(AppInfo.version). It's still free, made by Phước Rin.")
-                 : L("Cảm ơn bạn đã cài app. RinNotch miễn phí, do Phước Rin tự làm.",
-                     "Thanks for installing. RinNotch is free, made by Phước Rin."))
+                 ? L("Bạn đang dùng Notcha \(AppInfo.version). App vẫn miễn phí, do Phước Rin tự làm.",
+                     "You're on Notcha \(AppInfo.version). It's still free, made by Phước Rin.")
+                 : L("Cảm ơn bạn đã cài app. Notcha miễn phí, do Phước Rin tự làm.",
+                     "Thanks for installing. Notcha is free, made by Phước Rin."))
                 .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -4913,8 +4913,8 @@ struct WelcomeView: View {
                 step("cursorarrow.rays", L("Rê chuột lên tai thỏ để mở. Mac không có tai thỏ: rê lên viên đen nhỏ giữa mép trên màn hình.",
                                           "Hover over the notch to open it. No notch? Hover over the small black pill at the top centre of the screen."))
                 step("keyboard", L("Hoặc bấm ⌃⇧1 → ⌃⇧9 để mở thẳng từng mục.", "Or press ⌃⇧1 → ⌃⇧9 to jump straight to a section."))
-                step("menubar.rectangle", L("Cài đặt, Mẹo dùng và Kiểm tra cập nhật nằm ở biểu tượng RinNotch trên thanh menu.",
-                                            "Settings, Tips and Check for Updates live in the RinNotch menu bar icon."))
+                step("menubar.rectangle", L("Cài đặt, Mẹo dùng và Kiểm tra cập nhật nằm ở biểu tượng Notcha trên thanh menu.",
+                                            "Settings, Tips and Check for Updates live in the Notcha menu bar icon."))
                 HStack(spacing: 10) {
                     Button {
                         AppDelegate.shared?.welcomePanel.close()
@@ -4939,7 +4939,7 @@ struct WelcomeView: View {
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).softCard()
 
             VStack(spacing: 10) {
-                Text(L("Nếu thấy RinNotch hay", "If you like RinNotch")).font(.system(size: 13, weight: .semibold))
+                Text(L("Nếu thấy Notcha hay", "If you like Notcha")).font(.system(size: 13, weight: .semibold))
                 GlassGroup(spacing: 10) {
                     Grid(horizontalSpacing: 10, verticalSpacing: 10) {
                         GridRow {
@@ -4968,8 +4968,8 @@ struct WelcomeView: View {
                         }
                     }
                 }
-                Text(L("Để biết khi có bản mới và app mới. Tặng sao cần tài khoản GitHub: mở trang RinNotch, bấm nút Star ở góc trên.",
-                       "Hear about new versions and new apps first. Starring needs a GitHub account: open the RinNotch page and click Star at the top."))
+                Text(L("Để biết khi có bản mới và app mới. Tặng sao cần tài khoản GitHub: mở trang Notcha, bấm nút Star ở góc trên.",
+                       "Hear about new versions and new apps first. Starring needs a GitHub account: open the Notcha page and click Star at the top."))
                     .noteText().multilineTextAlignment(.center)
             }
             .padding(16).frame(maxWidth: .infinity).softCard()
@@ -5051,7 +5051,7 @@ enum BugReport {
         c.scheme = "mailto"
         c.path = AppInfo.email
         c.queryItems = [
-            URLQueryItem(name: "subject", value: "[RinNotch \(AppInfo.version)] " + L("Báo lỗi", "Bug report")),
+            URLQueryItem(name: "subject", value: "[Notcha \(AppInfo.version)] " + L("Báo lỗi", "Bug report")),
             URLQueryItem(name: "body", value: template),
         ]
         return c.url
@@ -5185,14 +5185,14 @@ enum UpdateError: Error {
             return L("Bản này chưa có gói tự cập nhật. Bạn tải thủ công giúp mình nha.",
                      "This version has no auto-update package. Please download it manually.")
         case .badSignature:
-            return L("Gói tải về không đúng chữ ký của Phước Rin nên RinNotch không cài.",
-                     "The downloaded package isn't signed by Phước Rin, so RinNotch won't install it.")
+            return L("Gói tải về không đúng chữ ký của Phước Rin nên Notcha không cài.",
+                     "The downloaded package isn't signed by Phước Rin, so Notcha won't install it.")
         case .badApp:
-            return L("App trong gói cập nhật không hợp lệ nên RinNotch không cài.",
-                     "The app inside the update package isn't valid, so RinNotch won't install it.")
+            return L("App trong gói cập nhật không hợp lệ nên Notcha không cài.",
+                     "The app inside the update package isn't valid, so Notcha won't install it.")
         case .notWritable:
-            return L("RinNotch chỉ tự cập nhật được khi nằm trong thư mục Applications. Bạn kéo RinNotch vào Applications rồi thử lại nha.",
-                     "RinNotch can only update itself from the Applications folder. Move it there and try again.")
+            return L("Notcha chỉ tự cập nhật được khi nằm trong thư mục Applications. Bạn kéo Notcha vào Applications rồi thử lại nha.",
+                     "Notcha can only update itself from the Applications folder. Move it there and try again.")
         case .failed(let detail):
             return L("Có lỗi khi cập nhật: ", "Update failed: ") + detail
         }
@@ -5322,7 +5322,7 @@ final class Updater: ObservableObject {
         var loggedCode = false
         var req = URLRequest(url: AppInfo.apiLatestRelease, timeoutInterval: 15)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        req.setValue("RinNotch/\(AppInfo.version)", forHTTPHeaderField: "User-Agent")
+        req.setValue("Notcha/\(AppInfo.version)", forHTTPHeaderField: "User-Agent")
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
@@ -5422,7 +5422,7 @@ final class Updater: ObservableObject {
 enum Installer {
     static func unpack(_ zipData: Data) throws -> URL {
         let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appendingPathComponent("RinNotchUpdate-\(UUID().uuidString)")
+        let dir = fm.temporaryDirectory.appendingPathComponent("NotchaUpdate-\(UUID().uuidString)")
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let zip = dir.appendingPathComponent("update.zip")
         try zipData.write(to: zip)
@@ -5433,7 +5433,7 @@ enum Installer {
         try p.run()
         p.waitUntilExit()
         guard p.terminationStatus == 0 else { throw UpdateError.failed("ditto \(p.terminationStatus)") }
-        let app = out.appendingPathComponent("RinNotch.app")
+        let app = out.appendingPathComponent("Notcha.app")
         guard fm.fileExists(atPath: app.path) else { throw UpdateError.badApp }
         return app
     }
@@ -5483,32 +5483,32 @@ struct UpdateView: View {
             switch updater.state {
             case .idle:
                 title(L("Kiểm tra cập nhật", "Check for updates"))
-                Text("RinNotch \(AppInfo.version)").font(.system(size: 12)).foregroundStyle(.secondary)
+                Text("Notcha \(AppInfo.version)").font(.system(size: 12)).foregroundStyle(.secondary)
                 Button(L("Kiểm tra ngay", "Check now")) { updater.check() }.glassButton(prominent: true)
             case .checking:
                 ProgressView().controlSize(.small)
                 Text(L("Đang kiểm tra bản mới…", "Checking for updates…")).font(.system(size: 13)).foregroundStyle(.secondary)
             case .upToDate:
                 title(L("Bạn đang dùng bản mới nhất", "You're on the latest version"))
-                Text("RinNotch \(AppInfo.version)").font(.system(size: 12)).foregroundStyle(.secondary)
+                Text("Notcha \(AppInfo.version)").font(.system(size: 12)).foregroundStyle(.secondary)
             case .failed:
                 title(L("Chưa kiểm tra được", "Couldn't check"))
                 Text(L("Bạn kiểm tra kết nối mạng rồi thử lại nha.", "Check your internet connection and try again."))
                     .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Button(L("Thử lại", "Try again")) { updater.check() }.glassButton().controlSize(.large)
             case let .available(rel):
-                title(L("Có bản mới RinNotch \(rel.version)", "RinNotch \(rel.version) is available"))
+                title(L("Có bản mới Notcha \(rel.version)", "Notcha \(rel.version) is available"))
                 Text(L("Bạn đang dùng bản \(AppInfo.version)", "You're on version \(AppInfo.version)"))
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                 notesBox(rel.notes)
                 actions(for: rel)
             case let .downloading(rel):
                 ProgressView().controlSize(.small)
-                title(L("Đang tải RinNotch \(rel.version)…", "Downloading RinNotch \(rel.version)…"))
+                title(L("Đang tải Notcha \(rel.version)…", "Downloading Notcha \(rel.version)…"))
             case let .installing(rel):
                 ProgressView().controlSize(.small)
-                title(L("Đang cài RinNotch \(rel.version)…", "Installing RinNotch \(rel.version)…"))
-                Text(L("RinNotch sẽ tự đóng và mở lại trong vài giây.", "RinNotch will quit and reopen in a few seconds."))
+                title(L("Đang cài Notcha \(rel.version)…", "Installing Notcha \(rel.version)…"))
+                Text(L("Notcha sẽ tự đóng và mở lại trong vài giây.", "Notcha will quit and reopen in a few seconds."))
                     .noteText().multilineTextAlignment(.center)
             case let .installFailed(rel, reason):
                 title(L("Chưa cập nhật được", "Couldn't update"))
@@ -5517,7 +5517,7 @@ struct UpdateView: View {
                 actions(for: rel)
             case let .updated(from):
                 Image(systemName: "checkmark.seal.fill").font(.system(size: 26, weight: .semibold)).foregroundStyle(.green)
-                title(L("Đã cập nhật lên RinNotch \(AppInfo.version)", "Updated to RinNotch \(AppInfo.version)"))
+                title(L("Đã cập nhật lên Notcha \(AppInfo.version)", "Updated to Notcha \(AppInfo.version)"))
                 Text(L("Từ bản \(from)", "From version \(from)")).font(.system(size: 12)).foregroundStyle(.secondary)
             }
             settings
@@ -5754,7 +5754,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func menuIcon() -> NSImage? {
         let name = updater.available != nil ? "MenuBarIconUpdate" : "MenuBarIcon"
         let img = NSImage(named: name) ?? NSImage(named: "MenuBarIcon")
-            ?? NSImage(systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "RinNotch")
+            ?? NSImage(systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "Notcha")
         img?.isTemplate = true
         img?.size = NSSize(width: 18, height: 18)
         return img
@@ -5770,11 +5770,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.image = menuIcon()
         let menu = NSMenu()
         if let rel = updater.available {
-            let u = item(L("⬆︎ Có bản mới RinNotch \(rel.version)…", "⬆︎ RinNotch \(rel.version) available…"), #selector(showUpdate))
+            let u = item(L("⬆︎ Có bản mới Notcha \(rel.version)…", "⬆︎ Notcha \(rel.version) available…"), #selector(showUpdate))
             menu.addItem(u)
             menu.addItem(.separator())
         }
-        let hide = item(model.hidden ? L("Hiện RinNotch", "Show RinNotch") : L("Ẩn RinNotch", "Hide RinNotch"),
+        let hide = item(model.hidden ? L("Hiện Notcha", "Show Notcha") : L("Ẩn Notcha", "Hide Notcha"),
                         #selector(toggleHiddenAction))
         showKey(hide, .toggleHidden)
         menu.addItem(hide)
@@ -5801,12 +5801,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(item(L("Chào mừng", "Welcome"), #selector(showWelcome)))
         menu.addItem(item(L("Mẹo dùng", "Tips"), #selector(showTipsAction)))
-        menu.addItem(item(L("Giới thiệu RinNotch", "About RinNotch"), #selector(showAbout)))
+        menu.addItem(item(L("Giới thiệu Notcha", "About Notcha"), #selector(showAbout)))
         menu.addItem(item(L("Báo lỗi…", "Report a Bug…"), #selector(showBug)))
         menu.addItem(item(L("Sao chép nhật ký chẩn đoán", "Copy Diagnostic Log"), #selector(copyDiag)))
         menu.addItem(item(L("♥ Ủng hộ tác giả…", "♥ Support the Author…"), #selector(showSupport)))
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: L("Thoát RinNotch", "Quit RinNotch"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: L("Thoát Notcha", "Quit Notcha"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
         statusItem.menu = menu
     }
@@ -5866,7 +5866,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct RinNotchApp {
+struct NotchaApp {
     @MainActor
     static func main() {
         let app = NSApplication.shared

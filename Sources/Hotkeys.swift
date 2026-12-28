@@ -98,7 +98,7 @@ enum HotAction: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .toggleHidden: return L("Ẩn / hiện RinNotch", "Hide / show RinNotch")
+        case .toggleHidden: return L("Ẩn / hiện Notcha", "Hide / show Notcha")
         case .translate: return L("Dịch nhanh chữ đang bôi đen", "Translate selected text")
         case .library: return L("Mở bảng lớn (Bộ nhớ tạm, Kệ file)", "Open the big board")
         default: return L("Mở ", "Open ") + (tab?.title ?? "")

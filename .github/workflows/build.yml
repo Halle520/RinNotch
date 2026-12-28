@@ -1,8 +1,8 @@
-# GitHub tự build RinNotch trên máy Mac của GitHub:
+# GitHub tự build Notcha trên máy Mac của GitHub:
 #  - Mỗi lần đẩy code lên main (hoặc bấm Run workflow): build thử, file .dmg nằm ở mục Artifacts.
-#  - Mỗi lần Publish một Release (tag vX.Y): ký app, gắn RinNotch-X.Y.dmg, RinNotch.dmg, .zip, .zip.sig vào Release.
-# Ký app cần secret RINNOTCH_SIGNING (chứng chỉ "Phuoc Rin RinNotch Signing" + khoá ký gói cập nhật, riêng của RinNotch).
-name: Build RinNotch
+#  - Mỗi lần Publish một Release (tag vX.Y): ký app, gắn Notcha-X.Y.dmg, Notcha.dmg, .zip, .zip.sig vào Release.
+# Ký app cần secret RINNOTCH_SIGNING (chứng chỉ "Phuoc Rin RinNotch Signing" + khoá ký gói cập nhật, riêng của Notcha).
+name: Build Notcha
 
 on:
   push:
@@ -91,19 +91,19 @@ jobs:
       - name: Lưu file (để tải khi build thử)
         uses: actions/upload-artifact@v4
         with:
-          name: RinNotch-build
+          name: Notcha-build
           path: |
-            build/RinNotch-*.dmg
-            build/RinNotch-*.zip
-            build/RinNotch-*.zip.sig
+            build/Notcha-*.dmg
+            build/Notcha-*.zip
+            build/Notcha-*.zip.sig
 
       - name: Gắn file vào Release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp build/RinNotch-*.dmg build/RinNotch.dmg
-          gh release upload "$GITHUB_REF_NAME" build/RinNotch-*.dmg build/RinNotch.dmg build/RinNotch-*.zip build/RinNotch-*.zip.sig --clobber
+          cp build/Notcha-*.dmg build/Notcha.dmg
+          gh release upload "$GITHUB_REF_NAME" build/Notcha-*.dmg build/Notcha.dmg build/Notcha-*.zip build/Notcha-*.zip.sig --clobber
 
       - name: Xoá keychain tạm
         if: always()

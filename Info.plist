@@ -5,13 +5,13 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>vi</string>
 	<key>CFBundleExecutable</key>
-	<string>RinNotch</string>
+	<string>Notcha</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.phuocrin.rinnotch</string>
 	<key>CFBundleName</key>
-	<string>RinNotch</string>
+	<string>Notcha</string>
 	<key>CFBundleDisplayName</key>
-	<string>RinNotch</string>
+	<string>Notcha</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -25,13 +25,13 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>RinNotch nghe micro để vẽ sóng âm trên tai thỏ khi có app đang ghi âm. Không lưu và không gửi âm thanh đi đâu.</string>
+	<string>Notcha nghe micro để vẽ sóng âm trên tai thỏ khi có app đang ghi âm. Không lưu và không gửi âm thanh đi đâu.</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>RinNotch đọc phần trăm pin tai nghe Bluetooth để hiện trên tai thỏ khi tai nghe kết nối.</string>
+	<string>Notcha đọc phần trăm pin tai nghe Bluetooth để hiện trên tai thỏ khi tai nghe kết nối.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>RinNotch lưu ghi chú nhanh vào app Notes, và hỏi Apple Music, Spotify đang phát bài gì để hiện trên tai thỏ.</string>
+	<string>Notcha lưu ghi chú nhanh vào app Notes, và hỏi Apple Music, Spotify đang phát bài gì để hiện trên tai thỏ.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Phước Rin</string>
 	<key>UTExportedTypeDeclarations</key>
@@ -40,7 +40,7 @@
 			<key>UTTypeIdentifier</key>
 			<string>com.phuocrin.rinnotch.clip</string>
 			<key>UTTypeDescription</key>
-			<string>RinNotch clipboard item</string>
+			<string>Notcha clipboard item</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>

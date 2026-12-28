@@ -155,7 +155,7 @@ enum WindowSnap {
         _ = timeoutOnce
         guard Access.trusted else {
             Access.prompt()
-            m.flashToolStatus(L("Cần quyền Trợ năng: Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng → RinNotch", "Needs Accessibility access: System Settings → Privacy & Security → Accessibility → RinNotch"))
+            m.flashToolStatus(L("Cần quyền Trợ năng: Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng → Notcha", "Needs Accessibility access: System Settings → Privacy & Security → Accessibility → Notcha"))
             return false
         }
         return true

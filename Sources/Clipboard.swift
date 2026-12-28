@@ -460,7 +460,7 @@ struct StoredClip: Codable {
 }
 
 struct ClipBackup: Codable {
-    var app = "RinNotch"
+    var app = "Notcha"
     var format = 1
     var pins: [StoredClip]
     var history: [StoredClip]
@@ -551,7 +551,7 @@ enum ClipStore {
     /// Xuất ghim + lịch sử ra một file .rinnotchclip (ảnh nằm luôn trong file).
     static func exportBackup(_ m: NotchModel) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "RinNotch bo nho tam.rinnotchclip"
+        panel.nameFieldStringValue = "Notcha bo nho tam.rinnotchclip"
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let b = ClipBackup(pins: m.pins.compactMap { encode($0, inlineImage: true) },
@@ -687,7 +687,7 @@ final class ClipboardWatcher {
     }
 
     /// RinNotch tự chép chữ (mã màu, chữ đã sửa, bản dịch): đưa vào bộ nhớ tạm và lịch sử luôn.
-    func copyText(_ s: String, source: String = "RinNotch") {
+    func copyText(_ s: String, source: String = "Notcha") {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(s, forType: .string)

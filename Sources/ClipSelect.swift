@@ -144,7 +144,7 @@ enum ClipSelect {
             if vault {
                 PrivateVault.shared.copyRaw(ClipItem(kind: .text(joined)))
             } else {
-                ClipboardWatcher.shared?.copyText(joined, source: L("RinNotch · gộp \(used) mục", "RinNotch · merged \(used) items"))
+                ClipboardWatcher.shared?.copyText(joined, source: L("Notcha · gộp \(used) mục", "Notcha · merged \(used) items"))
             }
         } else if let img = its.first(where: { if case .image = $0.kind { return true } else { return false } }) {
             // Toàn ảnh: chỉ chép được một ảnh mỗi lần, lấy ảnh mới nhất (muốn dán hết thì dùng Copy liên tục).

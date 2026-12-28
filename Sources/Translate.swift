@@ -284,7 +284,7 @@ final class TranslateModel: ObservableObject {
 
     func copyOutput() {
         guard !output.isEmpty else { return }
-        ClipboardWatcher.shared?.copyText(output, source: L("RinNotch · Dịch nhanh", "RinNotch · Quick Translate"))
+        ClipboardWatcher.shared?.copyText(output, source: L("Notcha · Dịch nhanh", "Notcha · Quick Translate"))
         status = L("Đã chép bản dịch", "Translation copied")
     }
 
@@ -316,7 +316,7 @@ final class TranslateModel: ObservableObject {
             // Tai thỏ còn giữ phím thì ⌘V sẽ rơi vào RinNotch: thôi, để bản dịch trong bộ nhớ tạm cho người dùng tự dán.
             if MainActor.assumeIsolated({ AppDelegate.shared?.controller.panel.isKeyWindow ?? false }) {
                 MainActor.assumeIsolated {
-                    ClipboardWatcher.shared?.copyText(TranslateModel.shared.output, source: L("RinNotch · Dịch nhanh", "RinNotch · Quick Translate"))
+                    ClipboardWatcher.shared?.copyText(TranslateModel.shared.output, source: L("Notcha · Dịch nhanh", "Notcha · Quick Translate"))
                 }
                 return
             }
@@ -456,7 +456,7 @@ struct TranslateView: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(L("Cần quyền Trợ năng để đọc chữ bạn đang bôi đen", "Needs Accessibility access to read the text you selected"))
                     .font(.system(size: 14, weight: .semibold))
-                Text(L("Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng → bật RinNotch. Bật xong bôi đen chữ rồi bấm lại phím Dịch nhanh.", "System Settings → Privacy & Security → Accessibility → turn on RinNotch. Then select text and press the Quick Translate shortcut again."))
+                Text(L("Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Trợ năng → bật Notcha. Bật xong bôi đen chữ rồi bấm lại phím Dịch nhanh.", "System Settings → Privacy & Security → Accessibility → turn on Notcha. Then select text and press the Quick Translate shortcut again."))
                     .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.6))
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {

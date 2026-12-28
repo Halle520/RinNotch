@@ -62,7 +62,7 @@ enum EditMenu {
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
         // Không gán ⌘Q: tai thỏ đang nhận phím mà lỡ bấm ⌘Q (định thoát app khác) thì RinNotch tắt mất.
-        appMenu.addItem(withTitle: L("Thoát RinNotch", "Quit RinNotch"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: L("Thoát Notcha", "Quit Notcha"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         appItem.submenu = appMenu
         main.addItem(appItem)
 
@@ -121,7 +121,7 @@ final class KeepAwake {
         var id: IOPMAssertionID = 0
         let r = IOPMAssertionCreateWithName("PreventUserIdleDisplaySleep" as CFString,
                                             IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                            "RinNotch: Giữ máy thức" as CFString, &id)
+                                            "Notcha: Giữ máy thức" as CFString, &id)
         guard r == kIOReturnSuccess else { return }
         assertion = id
         model?.keepAwakeOn = true
@@ -260,7 +260,7 @@ enum ColorPick {
                         guard let c = color?.usingColorSpace(.sRGB) else { return }
                         let hex = ClipParse.hex(c)
                         m.lastColor = hex
-                        ClipboardWatcher.shared?.copyText(hex, source: L("RinNotch · Lấy mã màu", "RinNotch · Color Picker"))
+                        ClipboardWatcher.shared?.copyText(hex, source: L("Notcha · Lấy mã màu", "Notcha · Color Picker"))
                         m.showTransient(.colorPicked(hex: hex), seconds: 3)
                     }
                 }

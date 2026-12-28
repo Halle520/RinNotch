@@ -65,8 +65,8 @@ def make(s,out):
     fs=ImageFont.truetype(FONT+"Inter-Medium.otf",14*s)
     def ctext(y,txt,f,fill):
         tw=d.textlength(txt,font=f); d.text(((w-tw)/2,y*s),txt,font=f,fill=fill)
-    ctext(30,"RinNotch",ft,(28,34,60,255))
-    ctext(70,"Kéo RinNotch vào Applications để cài đặt",fs,(70,80,110,255))
+    ctext(30,"Notcha",ft,(28,34,60,255))
+    ctext(70,"Kéo Notcha vào Applications để cài đặt",fs,(70,80,110,255))
     fx=ImageFont.truetype(FONT+"Inter-SemiBold.otf",12*s)
     fy=ImageFont.truetype(FONT+"Inter-Medium.otf",11*s)
     ctext(304,"Mở lần đầu bị chặn? Bấm Xong, ĐỪNG bấm Chuyển vào Thùng rác.",fx,(40,46,80,255))

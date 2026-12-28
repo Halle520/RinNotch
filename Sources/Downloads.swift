@@ -296,7 +296,7 @@ final class DownloadWatcher {
             let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             let readable = dir.map { (try? FileManager.default.contentsOfDirectory(atPath: $0.path)) != nil } ?? false
             Diag.log("Tải về: không tìm được file để thêm vào Kệ (đọc thư mục Tải về: \(readable ? "được" : "không được"))")
-            announce(title, readable ? name : L("\(name) · cho RinNotch quyền thư mục Tải về để tự thêm vào Kệ", "\(name) · give RinNotch access to Downloads to add it to the Shelf automatically"))
+            announce(title, readable ? name : L("\(name) · cho Notcha quyền thư mục Tải về để tự thêm vào Kệ", "\(name) · give Notcha access to Downloads to add it to the Shelf automatically"))
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + [0.4, 1.0, 2.0, 4.0][attempt]) {

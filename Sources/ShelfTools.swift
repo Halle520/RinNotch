@@ -256,7 +256,7 @@ enum ShelfTools {
         guard count > 0, let first = files.first(where: { isImage($0) || isPDF($0) }) else { return ([], L("Không có ảnh hoặc PDF nào để gộp", "No images or PDFs to combine")) }
         let df = DateFormatter()
         df.dateFormat = "yyyy-MM-dd HH.mm"
-        let name = files.count == 1 ? first.deletingPathExtension().lastPathComponent : "RinNotch \(df.string(from: Date()))"
+        let name = files.count == 1 ? first.deletingPathExtension().lastPathComponent : "Notcha \(df.string(from: Date()))"
         let out = outputURL(for: first.deletingLastPathComponent().appendingPathComponent(name + ".pdf"), suffix: "", ext: "pdf")
         guard doc.write(to: out) else { return ([], L("Không ghi được file PDF", "Couldn\'t write the PDF")) }
         return ([out], L("Đã tạo PDF \(count) trang · \(ByteCountFormatter.string(fromByteCount: fileSize(out), countStyle: .file))", "Created a \(count)-page PDF · \(ByteCountFormatter.string(fromByteCount: fileSize(out), countStyle: .file))"))
@@ -266,7 +266,7 @@ enum ShelfTools {
 
     private static func zip(_ files: [URL]) -> (outputs: [URL], message: String) {
         guard let first = files.first else { return ([], "") }
-        let name = files.count == 1 ? first.lastPathComponent : "RinNotch \(files.count) file"
+        let name = files.count == 1 ? first.lastPathComponent : "Notcha \(files.count) file"
         let out = outputURL(for: first.deletingLastPathComponent().appendingPathComponent(name + ".zip"), suffix: "", ext: "zip")
         // Gom theo thư mục cha để giữ đúng cấu trúc thư mục con trong file nén.
         var groups = Dictionary(grouping: files, by: { $0.deletingLastPathComponent().path }).map { ($0.key, $0.value) }

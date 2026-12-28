@@ -113,7 +113,7 @@ final class FullscreenWatcher {
     nonisolated static func axFullscreen(pid: pid_t, target: CGRect) -> Bool? {
         guard AXIsProcessTrusted() else { return nil }
         let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 0.25)   // app treo thì không kéo RinNotch treo theo
+        AXUIElementSetMessagingTimeout(app, 0.25)   // app treo thì không kéo Notcha treo theo
         var win: CFTypeRef?
         if AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &win) != .success || win == nil {
             guard AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute as CFString, &win) == .success, win != nil else { return nil }
