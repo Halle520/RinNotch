@@ -110,6 +110,18 @@ struct ForegroundTests {
         let address = CVPixelBufferGetBaseAddress(matte)!.assumingMemoryBound(to: UInt8.self)
         for i in mask.indices { address[i / 9 * CVPixelBufferGetBytesPerRow(matte) + i % 9] = mask[i] }
         CVPixelBufferUnlockBaseAddress(matte, [])
+        let labels = try Foreground.Labels(matte)
+        for scale: CGFloat in [0.31, 1, 43.75] {
+            let size = CGSize(width: 9 * scale, height: 2 * scale)
+            func hit(_ x: CGFloat, _ y: CGFloat) -> Int? {
+                labels.subject(at: CGPoint(x: x * scale, y: y * scale), in: size)
+            }
+            precondition(hit(0, 0) == nil && hit(-1, 0) == nil && hit(9, 1) == nil && hit(1, 2) == nil)
+            precondition(hit(1.5, 0.5) == 32 && hit(1.5, 1.5) == 255 && hit(3.5, 0.5) == 128)
+        }
+        let highlights = pixels(labels.highlight([32, 128])!)
+        precondition(highlights[0].w == 0 && highlights[1].y > highlights[1].x)
+        precondition(highlights[10].x > highlights[10].y)
         let result = try Foreground.apply(matte, to: input)
         let rgba = pixels(result)
         precondition(rgba.map(\.w) == [0, 32, 255, 128, 0, 0, 64, 128, 0] + Array(repeating: 0, count: 9))
@@ -142,7 +154,34 @@ struct ForegroundTests {
         for path in CommandLine.arguments.dropFirst() {
             let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil)!
             let image = Foreground.upright(source)!
-            let cutout = try Foreground.extract(image)
+            let detection = try Foreground.detect(image)
+            let ids = detection.instances
+            print("Instances", ids.count)
+            do {
+                _ = try detection.extract([])
+                preconditionFailure("Accepted empty selection")
+            } catch Foreground.Failure.noSubject {}
+            let cutout = try detection.extract(ids)
+            if ids.count > 1 {
+                let size = CGSize(width: CGFloat(image.width) * 0.37, height: CGFloat(image.height) * 0.37)
+                let combined = pixels(cutout)
+                for id in ids.prefix(2) {
+                    let single = pixels(try detection.extract([id]))
+                    var kept = 0, excluded = 0
+                    for y in stride(from: 0, to: image.height, by: 8) {
+                        for x in stride(from: 0, to: image.width, by: 8) {
+                            let i = y * image.width + x
+                            guard combined[i].w == 255 else { continue }
+                            let point = CGPoint(x: CGFloat(x) * 0.37, y: CGFloat(y) * 0.37)
+                            guard let label = detection.labels.subject(at: point, in: size) else { continue }
+                            if label == id && single[i].w == 255 { kept += 1 }
+                            if label != id && single[i].w == 0 { excluded += 1 }
+                        }
+                    }
+                    precondition(kept > 0 && excluded > 0)
+                }
+                print("Individual and combined selections passed")
+            }
             precondition(cutout.width == image.width && cutout.height == image.height)
             let png = NSBitmapImageRep(cgImage: cutout).representation(using: .png, properties: [:])!
             let decoded = Foreground.upright(CGImageSourceCreateWithData(png as CFData, nil)!)!

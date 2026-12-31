@@ -116,26 +116,31 @@ private struct ImageEditor: View {
     let original: CGImage
     private struct ImageSnapshot: Equatable {
         let effects: ImageEffects
-        let removed: Bool
+        let automatic: CGImage?
         let strokes: [CutoutStroke]
 
-        func render(original: CGImage, automatic: CGImage?, maxSide: CGFloat? = nil) -> CGImage? {
-            if !removed { return effects.render(original, maxSide: maxSide) }
-            guard let automatic,
-                  let image = CutoutStroke.composite(original: original, automatic: automatic,
+        func render(original: CGImage, maxSide: CGFloat? = nil) -> CGImage? {
+            guard let automatic else { return effects.render(original, maxSide: maxSide) }
+            guard let image = CutoutStroke.composite(original: original, automatic: automatic,
                                                      strokes: strokes, maxSide: maxSide) else { return nil }
             if !strokes.isEmpty && effects == ImageEffects() { return image }
             return effects.render(image, maxSide: maxSide)
         }
     }
     @State private var preview: CGImage?
-    @State private var previewRemoved = false
-    @State private var cutout: CGImage?
+    @State private var previewBase: CGImage?
+    private var cutout: CGImage? { history.current.cutout }
+    @State private var detection: Foreground.Detection?
+    @State private var selected = IndexSet()
+    private enum RemovalResult {
+        case detected(Foreground.Detection)
+        case applied(CGImage)
+    }
     @State private var request: UUID?
     @State private var removalError: String?
-    private var base: CGImage { history.current.removed ? (cutout ?? original) : original }
+    private var base: CGImage { cutout ?? original }
     private var snapshot: ImageSnapshot {
-        ImageSnapshot(effects: effects, removed: history.current.removed, strokes: history.current.strokes)
+        ImageSnapshot(effects: effects, automatic: cutout, strokes: history.current.strokes)
     }
     private struct PreviewRequest: Equatable {
         let document: ImageSnapshot
@@ -146,7 +151,6 @@ private struct ImageEditor: View {
     @GestureState private var dragging = false
     @State private var stroke: CutoutStroke?
     @State private var cursor: CGPoint?
-    @State private var showOriginal = false
     @State private var correctionSize = 0.04
     private var correcting: Bool { history.current.removed && (tool == .keep || tool == .erase) }
     private var imageSize: CGSize { CGSize(width: original.width, height: original.height) }
@@ -158,7 +162,8 @@ private struct ImageEditor: View {
     private struct Document {
         var marks = [Mark]()
         var filters = ImageEffects()
-        var removed = false
+        var cutout: CGImage?
+        var removed: Bool { cutout != nil }
         var strokes = [CutoutStroke]()
     }
     @State private var history = EditHistory(Document())
@@ -179,6 +184,72 @@ private struct ImageEditor: View {
     }
 
     var body: some View {
+        Group {
+            if let detection {
+                subjectPicker(detection)
+            } else {
+                editorControls
+            }
+        }
+        .padding().frame(minWidth: 720, minHeight: 440)
+        .background(.black)
+        .environment(\.colorScheme, .dark)
+        .task(id: request) { [token = request] in
+            guard let token, token == request, !Task.isCancelled else { return }
+            let job = Task.detached(priority: .userInitiated) { [original, detection, selected] in
+                if let detection { return RemovalResult.applied(try detection.extract(selected)) }
+                return RemovalResult.detected(try Foreground.detect(original))
+            }
+            let result = await withTaskCancellationHandler {
+                await job.result
+            } onCancel: { job.cancel() }
+            guard !Task.isCancelled, request == token else { return }
+            cancelRemoval()
+            switch result {
+            case .success(.detected(let result)):
+                selected = result.instances.count == 1 ? result.instances : []
+                detection = result
+            case .success(.applied(let image)):
+                setCutout(image)
+            case .failure(Foreground.Failure.noSubject):
+                removalError = L("Không tìm thấy chủ thể", "No subject found")
+            case .failure:
+                removalError = L("Không thể tách nền", "Couldn’t remove background")
+            }
+        }
+        .onChange(of: history.current.removed) { _, removed in
+            tool = removed ? .keep : .blur
+        }
+        .task(id: PreviewRequest(document: snapshot, painting: stroke != nil)) {
+            let document = snapshot
+            let painting = stroke != nil
+            if !painting && !correcting { try? await Task.sleep(for: .milliseconds(80)) }
+            // Sample the latest path after each frame. Cancelling on every mouse
+            // move can starve the preview when filters take longer than one event.
+            var last: CutoutStroke?
+            repeat {
+                guard !Task.isCancelled else { return }
+                let current = stroke
+                if painting && current == last {
+                    try? await Task.sleep(for: .milliseconds(16))
+                    continue
+                }
+                last = current
+                let frame = ImageSnapshot(effects: document.effects, automatic: document.automatic,
+                                          strokes: document.strokes + (current.map { [$0] } ?? []))
+                let job = Task.detached(priority: .userInitiated) { [original] in
+                    frame.render(original: original, maxSide: 1800)
+                }
+                let result = await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
+                guard !Task.isCancelled else { return }
+                previewBase = frame.automatic
+                preview = result
+                failed = result == nil
+            } while painting
+        }
+    }
+
+    private var editorControls: some View {
         VStack(spacing: 12) {
             HStack {
                 HStack(spacing: 3) {
@@ -244,7 +315,7 @@ private struct ImageEditor: View {
                     Button {
                         removalError = nil
                         if cutout == nil { request = UUID() }
-                        else { toggleBackground() }
+                        else { setCutout(nil) }
                     } label: {
                         Label(history.current.removed ? L("Khôi phục nền", "Restore Background") : L("Tách nền", "Remove Background"),
                               systemImage: "person.crop.rectangle")
@@ -260,60 +331,41 @@ private struct ImageEditor: View {
                     .buttonStyle(.borderedProminent)
             }
         }
-        .padding().frame(minWidth: 720, minHeight: 440)
-        .background(.black)
-        .environment(\.colorScheme, .dark)
-        .task(id: request) { [token = request] in
-            guard let token, token == request, !Task.isCancelled else { return }
-            let job = Task.detached(priority: .userInitiated) { [original] in
-                try Foreground.extract(original)
-            }
-            let result = await withTaskCancellationHandler {
-                await job.result
-            } onCancel: { job.cancel() }
-            guard !Task.isCancelled, request == token else { return }
-            request = nil
-            switch result {
-            case .success(let image):
-                cutout = image
-                toggleBackground()
-            case .failure(Foreground.Failure.noSubject):
-                removalError = L("Không tìm thấy chủ thể", "No subject found")
-            case .failure:
-                removalError = L("Không thể tách nền", "Couldn’t remove background")
-            }
-        }
-        .onChange(of: history.current.removed) { _, removed in
-            tool = removed ? .keep : .blur
-            showOriginal = false
-        }
-        .task(id: PreviewRequest(document: snapshot, painting: stroke != nil)) {
-            let document = snapshot
-            let automatic = cutout
-            let painting = stroke != nil
-            if !painting && !correcting { try? await Task.sleep(for: .milliseconds(80)) }
-            // Sample the latest path after each frame. Cancelling on every mouse
-            // move can starve the preview when filters take longer than one event.
-            var last: CutoutStroke?
-            repeat {
-                guard !Task.isCancelled else { return }
-                let current = stroke
-                if painting && current == last {
-                    try? await Task.sleep(for: .milliseconds(16))
-                    continue
+    }
+
+    private func subjectPicker(_ detection: Foreground.Detection) -> some View {
+        let overlay = detection.labels.highlight(selected)
+        return VStack(spacing: 12) {
+            Text(L("Bấm vào từng chủ thể để chọn hoặc bỏ chọn", "Click subjects to select or deselect them"))
+                .font(.headline)
+            Image(decorative: original, scale: 1).resizable().scaledToFit()
+                .overlay {
+                    if let overlay {
+                        Image(decorative: overlay, scale: 1).resizable()
+                    }
                 }
-                last = current
-                let frame = ImageSnapshot(effects: document.effects, removed: document.removed,
-                                          strokes: document.strokes + (current.map { [$0] } ?? []))
-                let job = Task.detached(priority: .userInitiated) { [original] in
-                    frame.render(original: original, automatic: automatic, maxSide: 1800)
+                .contentShape(Rectangle())
+                .overlay {
+                    GeometryReader { geo in
+                        Color.clear.contentShape(Rectangle()).onTapGesture { point in
+                            guard request == nil,
+                                  let id = detection.labels.subject(at: point, in: geo.size) else { return }
+                            if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+                        }
+                    }
                 }
-                let result = await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
-                guard !Task.isCancelled else { return }
-                previewRemoved = frame.removed
-                preview = result
-                failed = result == nil
-            } while painting
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            HStack {
+                Label(L("Đã chọn", "Selected") + " \(selected.count)/\(detection.instances.count)",
+                      systemImage: "checkmark.circle.fill").foregroundStyle(.mint)
+                Button(L("Chọn tất cả", "Select All")) { selected = detection.instances }
+                    .disabled(request != nil || selected == detection.instances)
+                Spacer()
+                if request != nil { ProgressView().controlSize(.small) }
+                Button(L("Hủy", "Cancel"), action: cancelRemoval).keyboardShortcut(.cancelAction)
+                Button(L("Áp dụng", "Apply")) { request = UUID() }
+                    .disabled(request != nil || selected.isEmpty).keyboardShortcut(.defaultAction)
+            }
         }
     }
 
@@ -321,11 +373,8 @@ private struct ImageEditor: View {
         GeometryReader { geo in
             let scale = min(geo.size.width / CGFloat(original.width), geo.size.height / CGFloat(original.height))
             let size = CGSize(width: CGFloat(original.width) * scale, height: CGFloat(original.height) * scale)
-            artwork(previewRemoved == history.current.removed ? (preview ?? base) : base, draft: draft)
+            artwork(previewBase === cutout ? (preview ?? base) : base, draft: draft)
                 .background {
-                    if correcting && showOriginal {
-                        Image(decorative: original, scale: 1).resizable().opacity(0.32)
-                    }
                     if history.current.removed {
                         Canvas { context, size in
                             let tile: CGFloat = 12
@@ -336,6 +385,9 @@ private struct ImageEditor: View {
                                 }
                             }
                         }.clipped()
+                    }
+                    if correcting {
+                        Image(decorative: original, scale: 1).resizable().opacity(0.32)
                     }
                 }
                 .frame(width: size.width, height: size.height)
@@ -375,7 +427,7 @@ private struct ImageEditor: View {
                     Text(L("Cỡ cọ", "Size"))
                 }.frame(maxWidth: 200)
                 Text("\(Int(pixels)) px").monospacedDigit()
-                Toggle(L("Hiện ảnh gốc", "Show Original"), isOn: $showOriginal)
+                Button(L("Xem trước", "Preview")) { tool = .blur }
             }
             Spacer()
             Button(L("Đặt lại cọ", "Reset Brushes")) {
@@ -411,13 +463,18 @@ private struct ImageEditor: View {
     }
 
     private func cancelRemoval() {
+        detection = nil
+        selected = []
         request = nil
         removalError = nil
     }
 
-    private func toggleBackground() {
+    private func setCutout(_ image: CGImage?) {
         history.groupChanges(false)
-        history.edit { $0.removed.toggle() }
+        history.edit {
+            $0.cutout = image
+            $0.strokes.removeAll()
+        }
     }
 
     private func slider(_ name: String, _ key: WritableKeyPath<ImageEffects, Double>, _ range: ClosedRange<Double>) -> some View {
@@ -479,17 +536,16 @@ private struct ImageEditor: View {
 
     // Snapshot the document before yielding. Only the SwiftUI overlay requires the main actor.
     private func export(to url: URL?) {
-        guard !exporting, request == nil else { return }
+        guard !exporting, request == nil, detection == nil else { return }
         exporting = true
         removalError = nil
         let input = original
-        let automatic = cutout
         let document = snapshot
         let overlay = marks.filter { $0.tool != .blur }
         Task { @MainActor in
             defer { exporting = false }
             guard let filtered = await Task.detached(priority: .userInitiated, operation: {
-                document.render(original: input, automatic: automatic)
+                document.render(original: input)
             }).value else { failed = true; return }
             let output: CGImage
             if overlay.isEmpty {

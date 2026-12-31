@@ -14,7 +14,74 @@ enum Foreground {
         return CIContext().createCGImage(rotated, from: rotated.extent)
     }
 
-    static func extract(_ image: CGImage) throws -> CGImage {
+    // Vision labels and SwiftUI tap locations both start at the top left.
+    struct Labels {
+        let width: Int
+        let height: Int
+        private let ids: [UInt8]
+
+        init(_ buffer: CVPixelBuffer) throws {
+            guard CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_OneComponent8,
+                  CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else {
+                throw Failure.processing
+            }
+            defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+            guard let base = CVPixelBufferGetBaseAddress(buffer) else { throw Failure.processing }
+            width = CVPixelBufferGetWidth(buffer)
+            height = CVPixelBufferGetHeight(buffer)
+            var values = [UInt8]()
+            values.reserveCapacity(width * height)
+            for row in 0..<height {
+                let start = base.advanced(by: row * CVPixelBufferGetBytesPerRow(buffer))
+                values.append(contentsOf: UnsafeBufferPointer(start: start.assumingMemoryBound(to: UInt8.self), count: width))
+            }
+            ids = values
+        }
+
+        func subject(at point: CGPoint, in size: CGSize) -> Int? {
+            guard point.x >= 0, point.y >= 0, point.x < size.width, point.y < size.height else { return nil }
+            let x = min(width - 1, Int(point.x / size.width * CGFloat(width)))
+            let y = min(height - 1, Int(point.y / size.height * CGFloat(height)))
+            let id = ids[y * width + x]
+            return id == 0 ? nil : Int(id)
+        }
+
+        func highlight(_ selection: IndexSet) -> CGImage? {
+            guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                  let pixels = context.data?.assumingMemoryBound(to: SIMD4<UInt8>.self) else { return nil }
+            for i in ids.indices where ids[i] != 0 {
+                let id = ids[i]
+                let edge = i < width || i >= ids.count - width || i % width == 0 || i % width == width - 1
+                    || ids[i-1] != id || ids[i+1] != id || ids[i-width] != id || ids[i+width] != id
+                if selection.contains(Int(id)) {
+                    pixels[i] = edge ? .init(0, 255, 210, 255) : .init(0, 110, 90, 115)
+                } else {
+                    pixels[i] = edge ? .init(255, 195, 55, 255) : .init(64, 45, 8, 64)
+                }
+            }
+            return context.makeImage()
+        }
+    }
+
+    struct Detection {
+        let image: CGImage
+        let handler: VNImageRequestHandler
+        let observation: VNInstanceMaskObservation
+        let labels: Labels
+        var instances: IndexSet { observation.allInstances }
+
+        func extract(_ selection: IndexSet) throws -> CGImage {
+            guard !selection.isEmpty, selection.isSubset(of: instances) else { throw Failure.noSubject }
+            try Task.checkCancellation()
+            let mask = try observation.generateScaledMaskForImage(forInstances: selection, from: handler)
+            try Task.checkCancellation()
+            return try Foreground.apply(mask, to: image)
+        }
+    }
+
+    static func detect(_ image: CGImage) throws -> Detection {
         let handler = VNImageRequestHandler(cgImage: image, orientation: .up)
         let request = VNGenerateForegroundInstanceMaskRequest()
         try handler.perform([request])
@@ -22,9 +89,8 @@ enum Foreground {
             throw Failure.noSubject
         }
         try Task.checkCancellation()
-        let mask = try observation.generateScaledMaskForImage(forInstances: observation.allInstances, from: handler)
-        try Task.checkCancellation()
-        return try apply(mask, to: image)
+        return Detection(image: image, handler: handler, observation: observation,
+                         labels: try Labels(observation.instanceMask))
     }
 
     static func apply(_ mask: CVPixelBuffer, to image: CGImage) throws -> CGImage {
