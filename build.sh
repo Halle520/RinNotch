@@ -38,8 +38,7 @@ cp Info.plist "${APP}/Contents/Info.plist"
 # Icon app + icon thanh menu (đơn sắc, tự đổi theo nền sáng/tối)
 iconutil -c icns assets/AppIcon.iconset -o "${APP}/Contents/Resources/AppIcon.icns"
 cp assets/menubar/MenuBarIcon*.png "${APP}/Contents/Resources/"
-# Ảnh QR ủng hộ (VietQR, lấy từ web phuocrin.com)
-if [[ -f assets/donate-qr.png ]]; then cp assets/donate-qr.png "${APP}/Contents/Resources/donate-qr.png"; fi
+cp LICENSE "${APP}/Contents/Resources/LICENSE"
 
 # Trình đọc "Đang phát" (chạy qua /usr/bin/perl, xem Helper/rinmedia.m)
 xcrun clang -dynamiclib -fobjc-arc -O2 -arch arm64 -arch x86_64 -mmacosx-version-min=14.0 \

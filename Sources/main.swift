@@ -1258,18 +1258,10 @@ struct ExpandedView: View {
                     AppDelegate.shared?.showSettings()
                 }
                 // Dấu ? nhỏ: mở Mẹo dùng đúng mục đang xem.
-                NotchIconButton(symbol: "questionmark", tint: .white.opacity(0.85), name: L("Mẹo dùng", "Tips")) {
+                NotchIconButton(symbol: "questionmark", tint: .white.opacity(0.85), name: L("Mẹo dùng", "Tips"), tagAlignment: .bottomTrailing) {
                     let topic = TipTopic(tab: m.tab)
                     AppDelegate.shared?.controller.collapse()
                     AppDelegate.shared?.showTips(topic)
-                }
-                // Trái tim nhỏ: bấm vào mới mở cửa sổ Ủng hộ tác giả, không tự hiện gì.
-                // Đang ghi âm thì cất trái tim cho đủ chỗ (vẫn mở được từ menu thanh menu).
-                if m.recording == nil {
-                    NotchIconButton(symbol: "heart.fill", tint: Color.pink.opacity(0.9), name: L("Ủng hộ tác giả", "Support the author"), tagAlignment: .bottomTrailing) {
-                        AppDelegate.shared?.controller.collapse()
-                        AppDelegate.shared?.showSupport()
-                    }
                 }
             }
             // Nhãn nổi dưới mục đang rê chuột phải vẽ đè lên phần nội dung bên dưới.
@@ -1399,7 +1391,7 @@ struct HoverTag: View {
     }
 }
 
-/// Nút tròn nhỏ góc phải tai thỏ (Cài đặt, ?, trái tim), có hiệu ứng khi rê chuột như hàng mục.
+/// Nút tròn nhỏ góc phải tai thỏ (Cài đặt, ?), có hiệu ứng khi rê chuột như hàng mục.
 struct NotchIconButton: View {
     let symbol: String
     let tint: Color
@@ -4034,12 +4026,8 @@ enum Prefs {
 enum AppInfo {
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }
     static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?" }
-    static let repoURL = URL(string: "https://github.com/PhuocRin/RinNotch")!
+    static let authorURL = URL(string: "https://github.com/Halle520")!
     static let apiLatestRelease = URL(string: "https://api.github.com/repos/Halle520/RinNotch/releases/latest")!
-    static let webURL = URL(string: "https://phuocrin.com/rinnotch/")!
-    static let youtubeURL = URL(string: "https://youtube.com/@phuocrin")!
-    static let tiktokURL = URL(string: "https://www.tiktok.com/@phuocrinrin")!
-    static let facebookURL = URL(string: "https://www.facebook.com/phuocrinrin")!
     static let email = "phuocrinrin@gmail.com"
 
     static var macOS: String {
@@ -4507,65 +4495,6 @@ struct SettingsView: View {
     }
 }
 
-// MARK: - Ủng hộ tác giả
-
-enum Support {
-    static let paypalURL = URL(string: "https://paypal.me/phuocrin")!
-    static var qrImage: NSImage? { Bundle.main.image(forResource: "donate-qr") }
-}
-
-struct SupportView: View {
-    private let qr = Support.qrImage
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "heart.fill").font(.system(size: 34, weight: .semibold)).foregroundStyle(.pink)
-            Text(L("Ủng hộ tác giả", "Support the author")).font(.system(size: 22, weight: .bold, design: .rounded))
-            Text(qr != nil
-                 ? L("Notcha miễn phí. Nếu app giúp ích cho bạn, bạn có thể ủng hộ Phước Rin bằng 1 trong 2 cách bên dưới.",
-                     "Notcha is free. If it helps you, you can support Phước Rin in one of the two ways below.")
-                 : L("Notcha miễn phí. Nếu app giúp ích cho bạn, bạn có thể ủng hộ Phước Rin qua PayPal.",
-                     "Notcha is free. If it helps you, you can support Phước Rin via PayPal."))
-                .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if let qr {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label(L("Cách 1 · Chuyển khoản ngân hàng", "Option 1 · Bank transfer (Vietnam)"), systemImage: "building.columns.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text(L("Dành cho bạn ở Việt Nam. Mở app ngân hàng bất kỳ, quét mã này.",
-                           "For users in Vietnam. Open any banking app and scan this code.")).noteText()
-                    Image(nsImage: qr).resizable().interpolation(.high).scaledToFit()
-                        .frame(width: 176, height: 176).padding(10)
-                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white))
-                        .frame(maxWidth: .infinity).padding(.vertical, 2)
-                    Text(L("App ngân hàng sẽ hiện tên chủ tài khoản, bạn kiểm tra đúng tên trước khi chuyển nha.",
-                           "Your banking app will show the account holder's name. Please check it before sending.")).noteText()
-                }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading).softCard()
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                Label(qr != nil ? L("Cách 2 · PayPal", "Option 2 · PayPal") : "PayPal", systemImage: "globe")
-                    .font(.system(size: 13, weight: .semibold))
-                Text(L("Dành cho bạn ở nước ngoài hoặc có tài khoản PayPal.",
-                       "For users outside Vietnam, or anyone with a PayPal account.")).noteText()
-                Button {
-                    NSWorkspace.shared.open(Support.paypalURL)
-                } label: {
-                    Label(L("Ủng hộ qua PayPal", "Support via PayPal"), systemImage: "arrow.up.right")
-                        .font(.system(size: 13, weight: .semibold)).frame(maxWidth: .infinity).padding(.vertical, 4)
-                }
-                .glassButton(prominent: true).controlSize(.large)
-            }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading).softCard()
-
-            Text(L("Cảm ơn bạn đã dùng Notcha 💙", "Thanks for using Notcha 💙")).noteText()
-        }
-        .panelStyle(width: 360)
-    }
-}
-
 // MARK: - Mẹo dùng
 
 enum TipTopic: String, CaseIterable, Identifiable {
@@ -4636,8 +4565,8 @@ enum TipTopic: String, CaseIterable, Identifiable {
                            "⌥⌘N hides / shows Notcha. Esc closes the notch.")),
             ("menubar.rectangle", L("Biểu tượng Notcha trên thanh menu: Cài đặt, Mở mục, Kiểm tra cập nhật, Báo lỗi.",
                                    "The Notcha menu bar icon has Settings, Open, Check for Updates and Report a Bug.")),
-            ("questionmark.circle", L("Bánh răng trên tai thỏ mở Cài đặt. Nút ? mở mẹo của mục đang xem. Trái tim là Ủng hộ tác giả.",
-                                     "The gear in the notch opens Settings. The ? button opens tips for the current section. The heart is Support the author.")),
+            ("questionmark.circle", L("Bánh răng trên tai thỏ mở Cài đặt. Nút ? mở mẹo của mục đang xem.",
+                                     "The gear in the notch opens Settings. The ? button opens tips for the current section.")),
         ]
         case .media: return [
             ("play.circle", L("Hiện bài hoặc video đang phát của app bất kỳ: Apple Music, Spotify, YouTube trên trình duyệt…",
@@ -4833,6 +4762,16 @@ struct TipsView: View {
 
 // MARK: - Giới thiệu
 
+private struct CustomVersionCredit: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(L("Bản tùy chỉnh của", "Custom version by")).foregroundStyle(.secondary)
+            Link("Halle", destination: AppInfo.authorURL).fontWeight(.semibold)
+        }
+        .font(.system(size: 13))
+    }
+}
+
 struct AboutView: View {
     var body: some View {
         VStack(spacing: 12) {
@@ -4845,45 +4784,16 @@ struct AboutView: View {
                 .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            VStack(spacing: 12) {
-                Text(L("Làm bởi Phước Rin", "Made by Phước Rin")).font(.system(size: 13, weight: .semibold))
-                GlassGroup(spacing: 10) {
-                    Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-                        GridRow {
-                            link("YouTube", "play.rectangle.fill", AppInfo.youtubeURL)
-                            link("Facebook", "f.square.fill", AppInfo.facebookURL)
-                        }
-                        GridRow {
-                            link("TikTok", "music.note", AppInfo.tiktokURL)
-                            link("GitHub", "chevron.left.forwardslash.chevron.right", AppInfo.repoURL)
-                        }
-                        GridRow {
-                            link("phuocrin.com", "globe", AppInfo.webURL).gridCellColumns(2)
-                        }
-                    }
-                }
-            }
-            .padding(16).frame(maxWidth: .infinity).softCard().padding(.top, 6)
+            CustomVersionCredit()
 
             Text(L("Miễn phí · Công khai mã nguồn (PolyForm Shield)", "Free · Source-available (PolyForm Shield)")).noteText().padding(.top, 2)
         }
         .panelStyle()
     }
-
-    private func link(_ title: String, _ symbol: String, _ url: URL) -> some View {
-        Button {
-            NSWorkspace.shared.open(url)
-        } label: {
-            Label(title, systemImage: symbol).font(.system(size: 12, weight: .medium)).frame(maxWidth: .infinity)
-        }
-        .glassButton().controlSize(.large)
-    }
 }
 
 // MARK: - Chào mừng (cài mới)
 
-/// Tự mở MỘT lần (Phước yêu cầu 27/11): cài mới, và người đang dùng bản cũ khi lên bản có cửa sổ này.
-/// Chào, chỉ cách mở, rồi mời ủng hộ / theo dõi / gắn sao. Không tự hiện lại; mở lại từ thanh menu → Chào mừng.
 @MainActor
 enum Welcome {
     /// Người đang dùng bản cũ (đã từng thấy Mẹo dùng), không phải cài mới.
@@ -4899,13 +4809,9 @@ struct WelcomeView: View {
             Text(Welcome.isUpdate ? L("Cảm ơn bạn đã dùng Notcha", "Thanks for using Notcha")
                                   : L("Chào mừng bạn đến với Notcha", "Welcome to Notcha"))
                 .font(.system(size: 22, weight: .bold, design: .rounded)).multilineTextAlignment(.center)
-            Text(Welcome.isUpdate
-                 ? L("Bạn đang dùng Notcha \(AppInfo.version). App vẫn miễn phí, do Phước Rin tự làm.",
-                     "You're on Notcha \(AppInfo.version). It's still free, made by Phước Rin.")
-                 : L("Cảm ơn bạn đã cài app. Notcha miễn phí, do Phước Rin tự làm.",
-                     "Thanks for installing. Notcha is free, made by Phước Rin."))
-                .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(L("Phiên bản", "Version") + " \(AppInfo.version)")
+                .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+            CustomVersionCredit()
 
             VStack(alignment: .leading, spacing: 10) {
                 step("cursorarrow.rays", L("Rê chuột lên tai thỏ để mở. Mac không có tai thỏ: rê lên viên đen nhỏ giữa mép trên màn hình.",
@@ -4936,42 +4842,6 @@ struct WelcomeView: View {
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).softCard()
 
-            VStack(spacing: 10) {
-                Text(L("Nếu thấy Notcha hay", "If you like Notcha")).font(.system(size: 13, weight: .semibold))
-                GlassGroup(spacing: 10) {
-                    Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-                        GridRow {
-                            action(L("Ủng hộ tác giả", "Support the author"), "heart.fill", Brand.support) {
-                                AppDelegate.shared?.supportPanel.show(attention: true)
-                            }
-                            action(L("Tặng sao GitHub", "Star on GitHub"), "star.fill", Brand.star, text: Brand.starText) {
-                                NSWorkspace.shared.open(AppInfo.repoURL)
-                            }
-                        }
-                        GridRow {
-                            Label(L("Đăng ký kênh, theo dõi Phước Rin", "Subscribe and follow Phước Rin"), systemImage: "bell.fill")
-                                .font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                                .padding(.top, 4)
-                                .gridCellColumns(2)
-                        }
-                        GridRow {
-                            Grid(horizontalSpacing: 8) {
-                                GridRow {
-                                    action("YouTube", "play.rectangle.fill", Brand.youtube) { NSWorkspace.shared.open(AppInfo.youtubeURL) }
-                                    action("Facebook", "f.square.fill", Brand.facebook) { NSWorkspace.shared.open(AppInfo.facebookURL) }
-                                    action("TikTok", "music.note", scheme == .dark ? Brand.tiktokDark : Brand.tiktok) { NSWorkspace.shared.open(AppInfo.tiktokURL) }
-                                }
-                            }
-                            .gridCellColumns(2)
-                        }
-                    }
-                }
-                Text(L("Để biết khi có bản mới và app mới. Tặng sao cần tài khoản GitHub: mở trang Notcha, bấm nút Star ở góc trên.",
-                       "Hear about new versions and new apps first. Starring needs a GitHub account: open the Notcha page and click Star at the top."))
-                    .noteText().multilineTextAlignment(.center)
-            }
-            .padding(16).frame(maxWidth: .infinity).softCard()
-
             Button(L("Bắt đầu dùng", "Get started")) { AppDelegate.shared?.welcomePanel.close() }
                 .glassButton().controlSize(.large)
         }
@@ -4984,49 +4854,6 @@ struct WelcomeView: View {
             Text(text).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-    }
-
-    @Environment(\.colorScheme) private var scheme
-
-    /// Nút màu theo thương hiệu (Phước muốn có màu, 27/11). Chữ trắng, riêng nút sao nền vàng thì chữ tối cho dễ đọc.
-    private func action(_ title: String, _ symbol: String, _ tint: Color, text: Color = .white,
-                        _ run: @escaping () -> Void) -> some View {
-        Button(action: run) {
-            Label(title, systemImage: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(text)
-                .frame(maxWidth: .infinity)
-        }
-        .modifier(TintedGlassButton(tint: tint))
-        .controlSize(.large)
-    }
-}
-
-/// Màu các nút trong cửa sổ Chào mừng. Chữ trắng trên các nền này đạt tương phản ~4:1 trở lên.
-enum Brand {
-    static let support = Color(red: 0.85, green: 0.24, blue: 0.43)    // hồng đậm
-    static let star = Color(red: 0.96, green: 0.72, blue: 0.0)        // vàng sao
-    static let starText = Color(red: 0.12, green: 0.1, blue: 0.05)
-    static let youtube = Color(red: 0.93, green: 0.0, blue: 0.0)
-    static let facebook = Color(red: 0.09, green: 0.47, blue: 0.95)
-    static let tiktok = Color(red: 0.07, green: 0.07, blue: 0.08)
-    static let tiktokDark = Color(white: 0.34)                         // nền tối thì đen sẽ chìm
-}
-
-struct TintedGlassButton: ViewModifier {
-    let tint: Color
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(macOS 26.0, *) {
-            content.buttonStyle(.glassProminent).tint(tint)
-        } else {
-            content.buttonStyle(.borderedProminent).tint(tint)
-        }
-        #else
-        content.buttonStyle(.borderedProminent).tint(tint)
-        #endif
     }
 }
 
@@ -5074,8 +4901,8 @@ struct BugReportView: View {
         VStack(spacing: 14) {
             Image(systemName: "ladybug.fill").font(.system(size: 32, weight: .semibold)).foregroundStyle(.orange)
             Text(L("Báo lỗi", "Report a bug")).font(.system(size: 22, weight: .bold, design: .rounded))
-            Text(L("Gặp lỗi hay có gì chưa ổn? Bạn mô tả giúp mình nha, mình sẽ sửa ở bản sau.",
-                   "Found a bug or something off? Tell me what happened and I'll fix it in the next version."))
+            Text(L("Email và báo cáo trên GitHub được gửi đến dự án RinNotch gốc. Hãy kiểm tra nhật ký trước khi gửi.",
+                   "Email and GitHub reports go to the original RinNotch project. Review the log before sending."))
                 .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -5183,8 +5010,8 @@ enum UpdateError: Error {
             return L("Bản này chưa có gói tự cập nhật. Bạn tải thủ công giúp mình nha.",
                      "This version has no auto-update package. Please download it manually.")
         case .badSignature:
-            return L("Gói tải về không đúng chữ ký của Phước Rin nên Notcha không cài.",
-                     "The downloaded package isn't signed by Phước Rin, so Notcha won't install it.")
+            return L("Notcha không thể xác minh chữ ký của gói cập nhật nên sẽ không cài đặt.",
+                     "Notcha couldn’t verify the update signature, so it won’t install the package.")
         case .badApp:
             return L("App trong gói cập nhật không hợp lệ nên Notcha không cài.",
                      "The app inside the update package isn't valid, so Notcha won't install it.")
@@ -5615,7 +5442,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     lazy var settingsPanel = Panel { AnyView(SettingsView()) }
     lazy var aboutPanel = Panel { AnyView(AboutView()) }
-    lazy var supportPanel = Panel { AnyView(SupportView()) }
     lazy var tipsPanel = Panel { AnyView(TipsView()) }
     lazy var welcomePanel = Panel { AnyView(WelcomeView()) }
     lazy var bugPanel = Panel { AnyView(BugReportView()) }
@@ -5802,7 +5628,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(item(L("Giới thiệu Notcha", "About Notcha"), #selector(showAbout)))
         menu.addItem(item(L("Báo lỗi…", "Report a Bug…"), #selector(showBug)))
         menu.addItem(item(L("Sao chép nhật ký chẩn đoán", "Copy Diagnostic Log"), #selector(copyDiag)))
-        menu.addItem(item(L("♥ Ủng hộ tác giả…", "♥ Support the Author…"), #selector(showSupport)))
         menu.addItem(.separator())
         let quit = NSMenuItem(title: L("Thoát Notcha", "Quit Notcha"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
@@ -5840,7 +5665,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc func showLibraryAction() { showLibrary(model.libraryTab) }
     @objc func showAbout() { aboutPanel.show() }
-    @objc func showSupport() { supportPanel.show() }
     @objc func showTipsAction() { showTips(.start) }
     @objc func showWelcome() { welcomePanel.show() }
     func showTips(_ topic: TipTopic, attention: Bool = false) {

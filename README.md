@@ -2,7 +2,7 @@
 
 Biến tai thỏ MacBook thành khu tiện ích nhỏ, bung ra mượt khi rê chuột lên hoặc bấm phím tắt.
 
-Bản tuỳ chỉnh từ [RinNotch](https://github.com/PhuocRin/RinNotch) của Phước Rin.
+Bản tuỳ chỉnh của [Halle](https://github.com/Halle520), dựa trên [RinNotch](https://github.com/PhuocRin/RinNotch) của Phước Rin.
 
 ## Tính năng
 
@@ -27,8 +27,8 @@ Bản tuỳ chỉnh từ [RinNotch](https://github.com/PhuocRin/RinNotch) của 
 - **App toàn màn hình**: tai thỏ tự ẩn cho khỏi che thanh địa chỉ, nội dung (cả máy có tai thỏ lẫn không). Rê chuột lên giữa mép trên rồi dừng một chút là mở, kéo file lên đó là mở Kệ file, phím tắt vẫn dùng được. Tắt trong Cài đặt nếu không cần.
 - **Phím tắt**: ⌃⇧1 → ⌃⇧9 mở thẳng Nhạc, Kệ file, Bộ nhớ tạm, Ghi chú, Hẹn giờ, Hệ thống, Công cụ, Dịch nhanh, Cửa sổ (bấm lại để đóng). Tai thỏ đang mở thì bấm số 1–9 để chuyển mục. ⌃⇧0 mở bảng lớn chứa hết Bộ nhớ tạm và Kệ file. ⌥⌘N ẩn / hiện, Esc thu lại. Đổi hoặc tắt từng phím trong Cài đặt. Bộ ⌃⇧ + số được chọn vì không trùng phím của Final Cut Pro, Finder và phím mặc định của macOS.
 - **Cài đặt**: cách mở tai thỏ (rê chuột, phím tắt hoặc cả hai), bật / tắt từng loại hiển thị, chọn mục mở khi rê chuột, mở cùng máy.
-- **Chào mừng và Mẹo dùng**: cửa sổ Chào mừng tự mở một lần (cài mới, hoặc lần đầu lên bản có cửa sổ này) (cách mở tai thỏ, nút Xem mẹo dùng, Ủng hộ tác giả, kênh YouTube / Facebook / TikTok, tặng sao GitHub). Mở lại từ thanh menu → Chào mừng / Mẹo dùng, hoặc nút ? trên tai thỏ (mở đúng mục đang xem).
-- Tự cập nhật (gói cập nhật được ký số, kiểm tra trước khi cài), Báo lỗi kèm nhật ký, Ủng hộ tác giả.
+- **Chào mừng và Mẹo dùng** hiển thị hướng dẫn mở tai thỏ và các phím tắt. Mở lại từ thanh menu hoặc bấm nút ? trên tai thỏ để xem mẹo cho mục hiện tại.
+- Kiểm tra cập nhật từ bản fork và xác minh chữ ký trước khi cài. Báo lỗi kèm nhật ký cho dự án gốc.
 
 Cần macOS 14 trở lên, Mac chip Apple và Intel. Máy không có tai thỏ vẫn dùng được: rê chuột lên giữa cạnh trên màn hình.
 
@@ -48,15 +48,15 @@ Cần macOS 14 trở lên, Mac chip Apple và Intel. Máy không có tai thỏ v
 - Kết nối mạng: hỏi GitHub có bản mới và tải bản mới; tải ảnh bìa từ máy chủ ảnh của Spotify khi nghe Spotify; chỉ khi bạn bật Xem trước liên kết thì mở trang của link vừa chép để lấy tên trang; nút Mở Google Dịch (macOS 14) mở trình duyệt với đoạn chữ đó.
 - Phần đọc bài đang phát chạy qua `/usr/bin/perl` của macOS (`Helper/rinmedia.m`). Đây là cách cộng đồng tìm ra sau khi macOS 15.4 chặn app bên thứ ba đọc thẳng; RinNotch tự viết phần này. Apple có thể chặn cách này ở bản macOS sau.
 
-## Tác giả
-
-Làm bởi Phước Rin: [YouTube](https://youtube.com/@phuocrin) · [TikTok](https://www.tiktok.com/@phuocrinrin) · [Facebook](https://www.facebook.com/phuocrinrin) · [phuocrin.com](https://phuocrin.com)
+## Giấy phép
 
 Miễn phí, công khai mã nguồn (PolyForm Shield 1.0.0): ai cũng dùng, xem và sửa được, nhưng không được lấy code làm app cạnh tranh. Bản 1.6 trở về trước theo MIT. Tên RinNotch và logo thuộc Phước Rin.
 
 ---
 
 ## English
+
+Custom version by [Halle](https://github.com/Halle520), based on [RinNotch](https://github.com/PhuocRin/RinNotch) by Phước Rin.
 
 Notcha turns the MacBook notch into a small hub that expands on hover or with shortcuts (⌃⇧1–9, changeable in Settings): now playing (with Apple Music / Spotify fallback), a file shelf (multi-select, ⌘-drag to move, files that are moved or deleted elsewhere leave the shelf on their own while renamed ones follow, plus convert / compress / resize / remove background / merge to PDF / ZIP), clipboard history with search, pins, colors, code highlighting, quick text fixes, a Touch ID–locked Private section and Paste Stack (press ⌃ twice, copy several things, then ⌘V pastes them one by one), quick notes saved to Notes (the Recent list can be cleaned up per note and auto-clears saved notes after 30 days, without touching Notes), timer / stopwatch, system stats, tools (color picker, keep awake, keyboard cleaning lock), window layouts (halves, corners, thirds, and arranging 2 / 3 / 4 windows or every window at once, or minimize every window on the current display to the Dock), quick translate of selected text (on-device, macOS 15+), a built-in tips window, and drop-down alerts for headphones (with AirPods battery), charging, low battery and lost internet, plus download progress for Safari, Chrome and AirDrop. On displays without a notch (older MacBooks, external monitors, iPad via Sidecar) it shows as a floating pill in the menu bar or, if you prefer, attached to the top edge like the MacBook Air M2 notch; it follows the pointer across displays. While an app is full screen the notch hides on every display (rest the pointer at the top centre to open it). The interface follows your Mac's language: Vietnamese, or English for every other language. macOS 14+, Apple silicon and Intel. Free and source-available (PolyForm Shield 1.0.0): use, read and change it freely, but don't build a competing app from the code. Versions up to 1.6 are MIT. The Notcha name and logo belong to Phước Rin.
 
