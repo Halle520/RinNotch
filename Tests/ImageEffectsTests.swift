@@ -16,10 +16,21 @@ struct ImageEffectsTests {
                            format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
             return rgba
         }
-        let blurred = ImageEffects(regions: [CGRect(x: 0.3, y: 0, width: 0.4, height: 0.5)]).render(source)!
+        let blurred = ImageEffects(regions: [
+            BlurRegion(filter: .box, shape: .rectangle(CGRect(x: 0.3, y: 0, width: 0.4, height: 0.5)))
+        ]).render(source)!
         precondition(blurred.width == 100 && blurred.height == 80)
         precondition(pixel(blurred, 60)[0] < 250 && pixel(blurred, 60)[0] > 0)
         precondition(pixel(blurred, 20) == pixel(source, 20))
+        let stroke = BlurRegion(filter: .gaussian, shape: .stroke([
+            CGPoint(x: 0.2, y: 0.5), CGPoint(x: 0.5, y: 0.25), CGPoint(x: 0.8, y: 0.5)
+        ], diameter: 0.1))
+        let dot = BlurRegion(filter: .box, shape: .stroke([CGPoint(x: 0.5, y: 0.75)], diameter: 0.1))
+        let painted = ImageEffects(regions: [stroke, dot]).render(source)!
+        precondition(pixel(painted, 60)[0] < 250)
+        precondition(pixel(painted, 40) == pixel(source, 40))
+        precondition(pixel(painted, 20) == pixel(blurred, 60))
+        precondition(pixel(painted, 10) == pixel(source, 10))
         let gray = pixel(ImageEffects(saturation: 0).render(source)!, 20)
         precondition(gray[0] == gray[1] && gray[1] == gray[2])
         let redPixel = pixel(source, 20)

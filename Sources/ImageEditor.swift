@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class ImageEditorPanel: NSPanel {
-    private static var panels = Set<ImageEditorPanel>()
+    private static let slot = EditorSlot<ImageEditorPanel>()
 
     static func open(_ clip: ClipImage) {
         guard let data = clip.pngData(), let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -18,16 +18,19 @@ final class ImageEditorPanel: NSPanel {
         panel.title = L("Sửa ảnh", "Edit Image") + " — Notcha"
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
+        panel.appearance = NSAppearance(named: .darkAqua)
+        panel.titlebarAppearsTransparent = true
+        panel.backgroundColor = .black
         panel.contentView = NSHostingView(rootView: ImageEditor(original: image))
         panel.center()
-        panels.insert(panel)
+        slot.replace(with: panel) { $0.close() }
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
     }
 
     override func close() {
         super.close()
-        Self.panels.remove(self)
+        Self.slot.closed(self)
     }
 }
 
@@ -37,7 +40,7 @@ private enum MarkTool: String, CaseIterable {
 
     var name: String {
         switch self {
-        case .blur: L("Làm mờ vùng", "Box Blur")
+        case .blur: L("Làm mờ vùng", "Blur")
         case .text: L("Chữ", "Text")
         case .arrow: L("Mũi tên", "Arrow")
         case .rectangle: L("Hình chữ nhật", "Rectangle")
@@ -53,6 +56,14 @@ private struct Mark {
     let color: Color
     let text: String
 
+    var filter: BlurFilter = .box
+    var points: [CGPoint] = []
+    var diameter: CGFloat = 0
+
+    var region: BlurRegion {
+        BlurRegion(filter: filter, shape: points.isEmpty ? .rectangle(rect) : .stroke(points, diameter: diameter))
+    }
+
     var rect: CGRect {
         CGRect(x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y).standardized
     }
@@ -65,6 +76,14 @@ private struct Mark {
         var path = Path()
         switch tool {
         case .blur:
+            if let first = points.first {
+                let d = diameter * max(size.width, size.height)
+                path.move(to: first.applying(transform))
+                for p in points { path.addLine(to: p.applying(transform)) }
+                context.stroke(path, with: .color(.white.opacity(0.4)),
+                               style: StrokeStyle(lineWidth: d, lineCap: .round, lineJoin: .round))
+                return
+            }
             context.stroke(Path(box), with: .color(.white), style: StrokeStyle(lineWidth: width, dash: [width * 2]))
             return
         case .text:
@@ -95,15 +114,23 @@ private struct ImageEditor: View {
     @State private var tool = MarkTool.blur
     @State private var color = Color.red
     @State private var label = ""
-    @State private var marks = [Mark]()
+    private struct Document {
+        var marks = [Mark]()
+        var filters = ImageEffects()
+    }
+    @State private var history = EditHistory(Document())
+    @State private var blurFilter = BlurFilter.box
+    @State private var brush = false
+    @State private var diameter = 0.06
+    @FocusState private var typing: Bool
+    private var marks: [Mark] { history.current.marks }
     @GestureState private var draft: Mark?
-    @State private var filters = ImageEffects()
     @State private var failed = false
     @State private var copied = false
 
     private var effects: ImageEffects {
-        var value = filters
-        value.regions = marks.filter { $0.tool == .blur }.map(\.rect)
+        var value = history.current.filters
+        value.regions = marks.filter { $0.tool == .blur }.map(\.region)
         return value
     }
 
@@ -117,11 +144,31 @@ private struct ImageEditor: View {
                 }.pickerStyle(.segmented).labelsHidden().frame(width: 300)
                 ColorPicker("", selection: $color, supportsOpacity: false).labelsHidden().disabled(tool == .blur)
                 Spacer()
-                Button(L("Hoàn tác", "Undo")) { _ = marks.popLast() }.disabled(marks.isEmpty)
-                Button(L("Đặt lại", "Reset")) { marks = []; filters = ImageEffects() }
+                Button(L("Hoàn tác", "Undo")) { history.undo() }
+                    .keyboardShortcut(typing ? nil : KeyboardShortcut("z"))
+                    .disabled(!history.canUndo)
+                Button(L("Làm lại", "Redo")) { history.redo() }
+                    .keyboardShortcut(typing ? nil : KeyboardShortcut("z", modifiers: [.command, .shift]))
+                    .disabled(!history.canRedo)
+                Button(L("Đặt lại", "Reset")) { history.edit { $0 = Document() } }
             }
             if tool == .text {
-                TextField(L("Nhập chữ rồi bấm lên ảnh", "Enter text, then click the image"), text: $label)
+                TextField(L("Nhập chữ rồi bấm lên ảnh", "Enter text, then click the image"), text: $label).focused($typing)
+            } else if tool == .blur {
+                HStack(spacing: 12) {
+                    Picker(L("Làm mờ", "Blur"), selection: $blurFilter) {
+                        Text(L("Hộp", "Box")).tag(BlurFilter.box)
+                        Text("Gaussian").tag(BlurFilter.gaussian)
+                    }.pickerStyle(.segmented).fixedSize()
+                    Picker(L("Vùng", "Area"), selection: $brush) {
+                        Text(L("Chữ nhật", "Rectangle")).tag(false)
+                        Text(L("Cọ", "Brush")).tag(true)
+                    }.pickerStyle(.segmented).fixedSize()
+                    if brush {
+                        Slider(value: $diameter, in: 0.005...0.25) { Text(L("Cỡ cọ", "Size")) }
+                            .frame(maxWidth: 180)
+                    }
+                }
             } else {
                 Text(tool.name + " · " + L("Kéo trên ảnh", "Drag on the image")).foregroundStyle(.secondary)
             }
@@ -133,22 +180,26 @@ private struct ImageEditor: View {
                     .contentShape(Rectangle())
                     .gesture(drawing(size))
                     .position(x: geo.size.width / 2, y: geo.size.height / 2)
-            }.background(.black.opacity(0.15))
+            }.background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
             HStack(spacing: 18) {
-                slider(L("Độ bão hòa", "Saturation"), $filters.saturation, 0...2)
-                slider(L("Sắc độ", "Hue"), $filters.hue, -Double.pi...Double.pi)
-                slider(L("Tương phản", "Contrast"), $filters.contrast, 0...2)
-                slider(L("Nhiễu hạt", "Grain"), $filters.grain, 0...1)
+                slider(L("Độ bão hòa", "Saturation"), \.saturation, 0...2)
+                slider(L("Sắc độ", "Hue"), \.hue, -Double.pi...Double.pi)
+                slider(L("Tương phản", "Contrast"), \.contrast, 0...2)
+                slider(L("Nhiễu hạt", "Grain"), \.grain, 0...1)
             }
             HStack {
                 if failed { Text(L("Không thể xử lý ảnh", "Couldn’t process image")).foregroundStyle(.red) }
                 if copied { Text(L("Đã chép", "Copied")).foregroundStyle(.secondary) }
                 Spacer()
                 Button(L("Lưu PNG…", "Save PNG…"), action: save).keyboardShortcut("s")
-                Button(L("Sao chép", "Copy"), action: copyImage).buttonStyle(.borderedProminent)
+                Button(L("Sao chép", "Copy"), action: copyImage)
+                    .keyboardShortcut(typing ? nil : KeyboardShortcut("c"))
+                    .buttonStyle(.borderedProminent)
             }
         }
-        .padding().frame(minWidth: 640, minHeight: 420)
+        .padding().frame(minWidth: 720, minHeight: 440)
+        .background(.black)
+        .environment(\.colorScheme, .dark)
         .task(id: effects) {
             let snapshot = effects
             try? await Task.sleep(for: .milliseconds(80))
@@ -162,10 +213,16 @@ private struct ImageEditor: View {
         }
     }
 
-    private func slider(_ name: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
+    private func slider(_ name: String, _ key: WritableKeyPath<ImageEffects, Double>, _ range: ClosedRange<Double>) -> some View {
         VStack(alignment: .leading) {
             Text(name).font(.caption)
-            Slider(value: value, in: range).accessibilityLabel(name)
+            Slider(value: Binding(
+                get: { history.current.filters[keyPath: key] },
+                set: { value in
+                    guard history.current.filters[keyPath: key] != value else { return }
+                    history.edit { $0.filters[keyPath: key] = value }
+                }
+            ), in: range, onEditingChanged: { history.groupChanges($0) }).accessibilityLabel(name)
         }
     }
 
@@ -183,19 +240,30 @@ private struct ImageEditor: View {
         func unit(_ p: CGPoint) -> CGPoint {
             CGPoint(x: min(1, max(0, p.x / size.width)), y: min(1, max(0, p.y / size.height)))
         }
-        func mark(_ drag: DragGesture.Value) -> Mark {
-            Mark(tool: tool, start: unit(drag.startLocation), end: unit(drag.location), color: color, text: label)
+        func mark(_ drag: DragGesture.Value, previous: Mark?) -> Mark {
+            var result = Mark(tool: tool, start: unit(drag.startLocation), end: unit(drag.location), color: color, text: label)
+            if tool == .blur {
+                result.filter = blurFilter
+                if brush {
+                    result.diameter = diameter
+                    result.points = previous?.points ?? [result.start]
+                    result.points.append(result.end)
+                }
+            }
+            return result
         }
         return DragGesture(minimumDistance: 0)
-            .updating($draft) { drag, state, _ in state = mark(drag) }
+            .updating($draft) { drag, state, _ in state = mark(drag, previous: state) }
             .onEnded { drag in
-                let m = mark(drag)
+                typing = false
+                let m = mark(drag, previous: draft)
                 switch tool {
+                case .blur where brush: break
                 case .text: guard !label.isEmpty else { return }
                 case .line, .arrow: guard m.start != m.end else { return }
                 default: guard !m.rect.isEmpty else { return }
                 }
-                marks.append(m)
+                history.edit { $0.marks.append(m) }
             }
     }
 

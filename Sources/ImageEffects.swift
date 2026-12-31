@@ -1,12 +1,46 @@
 import CoreImage
 
+enum BlurFilter: String, CaseIterable {
+    case box = "CIBoxBlur", gaussian = "CIGaussianBlur"
+}
+
+struct BlurRegion: Equatable {
+    enum Shape: Equatable {
+        case rectangle(CGRect)
+        case stroke([CGPoint], diameter: CGFloat)
+    }
+    let filter: BlurFilter
+    let shape: Shape
+
+    // Points use a top-left origin. Diameter is a fraction of the longer side.
+    func paint(in mask: CGContext, bounds: CGRect) {
+        func point(_ p: CGPoint) -> CGPoint {
+            CGPoint(x: p.x * bounds.width, y: (1 - p.y) * bounds.height)
+        }
+        switch shape {
+        case .rectangle(let r):
+            mask.fill(CGRect(x: r.minX * bounds.width, y: (1 - r.maxY) * bounds.height,
+                             width: r.width * bounds.width, height: r.height * bounds.height).integral)
+        case .stroke(let points, let diameter):
+            guard let first = points.first else { return }
+            let width = diameter * max(bounds.width, bounds.height)
+            let center = point(first)
+            mask.fillEllipse(in: CGRect(origin: center, size: .zero).insetBy(dx: -width / 2, dy: -width / 2))
+            mask.setLineWidth(width)
+            mask.setLineCap(.round)
+            mask.setLineJoin(.round)
+            mask.addLines(between: points.map(point))
+            mask.strokePath()
+        }
+    }
+}
+
 struct ImageEffects: Equatable {
     var saturation = 1.0
     var hue = 0.0
     var contrast = 1.0
     var grain = 0.0
-    // Normalized rectangles measured from the top left of the image.
-    var regions: [CGRect] = []
+    var regions: [BlurRegion] = []
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
@@ -33,22 +67,25 @@ struct ImageEffects: Equatable {
                 ])
             image = gray.applyingFilter("CISourceAtopCompositing", parameters: [kCIInputBackgroundImageKey: image])
         }
-        if !regions.isEmpty {
-            let blurred = image.clampedToExtent().applyingFilter("CIBoxBlur", parameters: [
-                kCIInputRadiusKey: max(8, side * scale * 0.012)
+        let base = image
+        for filter in BlurFilter.allCases {
+            let selections = regions.filter { $0.filter == filter }
+            guard !selections.isEmpty else { continue }
+            guard let mask = CGContext(data: nil, width: Int(bounds.width), height: Int(bounds.height),
+                                       bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
+                                       bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+            mask.setFillColor(gray: 0, alpha: 1)
+            mask.fill(bounds)
+            mask.setFillColor(gray: 1, alpha: 1)
+            mask.setStrokeColor(gray: 1, alpha: 1)
+            for selection in selections { selection.paint(in: mask, bounds: bounds) }
+            guard let bitmap = mask.makeImage() else { return nil }
+            let blurred = base.clampedToExtent().applyingFilter(filter.rawValue, parameters: [
+                kCIInputRadiusKey: max(8, side * 0.012) * scale
             ])
-            var mask = CIImage(color: .black).cropped(to: bounds)
-            for r in regions {
-                let rect = CGRect(x: r.minX * bounds.width, y: (1 - r.maxY) * bounds.height,
-                                  width: r.width * bounds.width, height: r.height * bounds.height)
-                    .integral.intersection(bounds)
-                if !rect.isEmpty {
-                    mask = CIImage(color: .white).cropped(to: rect).composited(over: mask)
-                }
-            }
             image = blurred.applyingFilter("CIBlendWithMask", parameters: [
-                kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: mask
-            ])
+                kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: CIImage(cgImage: bitmap)
+            ]).cropped(to: bounds)
         }
         return Self.context.createCGImage(image, from: bounds)
     }
