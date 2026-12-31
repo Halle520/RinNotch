@@ -146,9 +146,7 @@ private struct ImageEditor: View {
         let document: ImageSnapshot
         let painting: Bool
     }
-    // GestureState resets before onEnded on some macOS releases. Keep the
-    // sampled path through mouse-up and use GestureState only for cancellation.
-    @GestureState private var dragging = false
+    @State private var viewport = EditorViewport()
     @State private var stroke: CutoutStroke?
     @State private var cursor: CGPoint?
     @State private var correctionSize = 0.04
@@ -338,23 +336,15 @@ private struct ImageEditor: View {
         return VStack(spacing: 12) {
             Text(L("Bấm vào từng chủ thể để chọn hoặc bỏ chọn", "Click subjects to select or deselect them"))
                 .font(.headline)
-            Image(decorative: original, scale: 1).resizable().scaledToFit()
-                .overlay {
-                    if let overlay {
-                        Image(decorative: overlay, scale: 1).resizable()
-                    }
-                }
-                .contentShape(Rectangle())
-                .overlay {
-                    GeometryReader { geo in
-                        Color.clear.contentShape(Rectangle()).onTapGesture { point in
-                            guard request == nil,
-                                  let id = detection.labels.subject(at: point, in: geo.size) else { return }
-                            if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            canvas { context, rect in
+                context.draw(Image(decorative: original, scale: 1), in: rect)
+                if let overlay { context.draw(Image(decorative: overlay, scale: 1), in: rect) }
+            } edit: { drag, ended, size in
+                let a = drag.startLocation, b = drag.location
+                guard ended, hypot(a.x - b.x, a.y - b.y) < 4, request == nil,
+                      let id = detection.labels.subject(at: b, in: size) else { return }
+                if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+            }
             HStack {
                 Label(L("Đã chọn", "Selected") + " \(selected.count)/\(detection.instances.count)",
                       systemImage: "checkmark.circle.fill").foregroundStyle(.mint)
@@ -369,50 +359,89 @@ private struct ImageEditor: View {
         }
     }
 
-    private var editingCanvas: some View {
-        GeometryReader { geo in
-            let scale = min(geo.size.width / CGFloat(original.width), geo.size.height / CGFloat(original.height))
-            let size = CGSize(width: CGFloat(original.width) * scale, height: CGFloat(original.height) * scale)
-            artwork(previewBase === cutout ? (preview ?? base) : base, draft: draft)
-                .background {
-                    if history.current.removed {
-                        Canvas { context, size in
-                            let tile: CGFloat = 12
-                            for row in 0...Int(size.height / tile) {
-                                for col in stride(from: row % 2, through: Int(size.width / tile), by: 2) {
-                                    let rect = CGRect(x: CGFloat(col)*tile, y: CGFloat(row)*tile, width: tile, height: tile)
-                                    context.fill(Path(rect), with: .color(.white.opacity(0.12)))
-                                }
-                            }
-                        }.clipped()
-                    }
-                    if correcting {
-                        Image(decorative: original, scale: 1).resizable().opacity(0.32)
-                    }
+    private func cancelDrag() {
+        stroke = nil
+        draft = nil
+    }
+
+    private func canvas(draw: @escaping (inout GraphicsContext, CGRect) -> Void,
+                        edit: @escaping (EditorInput.Drag, Bool, CGSize) -> Void) -> some View {
+        GeometryReader { outer in
+            let size = CGSize(width: outer.size.width, height: max(0, outer.size.height - 26))
+            VStack(spacing: 6) {
+                let layout = viewport.layout(size, imageSize)
+                Canvas { context, _ in
+                    context.clip(to: Path(layout.image))
+                    draw(&context, layout.image)
                 }
-                .frame(width: size.width, height: size.height)
-                .contentShape(Rectangle())
                 .overlay {
-                    if correcting, let cursor {
-                        let d = pixels * scale
-                        ZStack {
-                            Circle().stroke(.black, lineWidth: 3)
-                            Circle().stroke(.white, lineWidth: 1)
-                            Image(systemName: tool == .keep ? "plus" : "minus")
-                                .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                                .shadow(color: .black, radius: 1)
-                        }.frame(width: d, height: d).position(cursor).allowsHitTesting(false)
+                    EditorInput(layout: layout, navigate: { factor, point, delta in
+                        viewport.navigate(in: size, source: imageSize, factor: factor, anchor: point, delta: delta)
+                    }, hover: { cursor = $0 }, cancel: cancelDrag) { drag, ended in
+                        edit(drag, ended, layout.image.size)
                     }
                 }
-                .onChange(of: dragging) { _, active in
-                    if !active { stroke = nil; draft = nil }
+                .onChange(of: size) { cancelDrag() }
+                .onDisappear { cancelDrag(); cursor = nil }
+                .frame(height: size.height).clipped().background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                HStack {
+                    Text(L("Chụm để thu phóng · Cuộn để di chuyển", "Pinch to zoom · Scroll to pan"))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button { zoom(by: 1 / 1.25, size: size) } label: { Image(systemName: "minus.magnifyingglass") }
+                        .help(L("Thu nhỏ", "Zoom Out")).keyboardShortcut("-")
+                    Text("\(Int((viewport.zoom * 100).rounded()))%").monospacedDigit().frame(width: 52)
+                    Button { zoom(by: 1.25, size: size) } label: { Image(systemName: "plus.magnifyingglass") }
+                        .help(L("Phóng to", "Zoom In")).keyboardShortcut("=")
+                    Button(L("Vừa khung", "Fit")) { cancelDrag(); viewport = EditorViewport() }
+                        .keyboardShortcut("0")
+                }.controlSize(.small).frame(height: 20)
+            }
+        }
+    }
+
+    private func zoom(by factor: CGFloat, size: CGSize) {
+        cancelDrag()
+        viewport.navigate(in: size, source: imageSize, factor: factor)
+    }
+
+    private var editingCanvas: some View {
+        canvas { context, rect in
+            if history.current.removed {
+                let tile: CGFloat = 12
+                let visible = context.clipBoundingRect
+                var checks = Path()
+                for row in Int(visible.minY / tile)...Int(visible.maxY / tile) {
+                    for col in Int(visible.minX / tile)...Int(visible.maxX / tile) where (row + col).isMultiple(of: 2) {
+                        checks.addRect(CGRect(x: CGFloat(col)*tile, y: CGFloat(row)*tile, width: tile, height: tile))
+                    }
                 }
-                .onContinuousHover { phase in
-                    if case .active(let point) = phase { cursor = point } else { cursor = nil }
+                context.fill(checks, with: .color(.white.opacity(0.12)))
+            }
+            if correcting {
+                context.opacity = 0.32
+                context.draw(Image(decorative: original, scale: 1), in: rect)
+                context.opacity = 1
+            }
+            let image = previewBase === cutout ? (preview ?? base) : base
+            context.draw(Image(decorative: image, scale: 1), in: rect)
+            var annotations = context
+            annotations.translateBy(x: rect.minX, y: rect.minY)
+            for mark in marks where mark.tool != .blur { mark.draw(in: &annotations, size: rect.size) }
+            draft?.draw(in: &annotations, size: rect.size)
+            if correcting || (tool == .blur && brush), let cursor, rect.contains(cursor) {
+                let d = correcting ? pixels * rect.width / imageSize.width : diameter * max(rect.width, rect.height)
+                let ring = Path(ellipseIn: CGRect(x: cursor.x - d/2, y: cursor.y - d/2, width: d, height: d))
+                context.stroke(ring, with: .color(.black), lineWidth: 3)
+                context.stroke(ring, with: .color(.white), lineWidth: 1)
+                if correcting {
+                    context.draw(Text(tool == .keep ? "+" : "−").bold().foregroundColor(.white), at: cursor)
                 }
-                .gesture(correcting ? AnyGesture(correction(size).map { _ in () }) : AnyGesture(drawing(size).map { _ in () }))
-                .position(x: geo.size.width / 2, y: geo.size.height / 2)
-        }.background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+            }
+        } edit: { drag, ended, size in
+            if correcting { correction(drag, ended, size) }
+            else { drawing(drag, ended, size) }
+        }
     }
 
     private var correctionControls: some View {
@@ -436,8 +465,8 @@ private struct ImageEditor: View {
         }
     }
 
-    private func correction(_ size: CGSize) -> some Gesture {
-        func updated(_ drag: DragGesture.Value, _ previous: CutoutStroke?) -> CutoutStroke {
+    private func correction(_ drag: EditorInput.Drag, _ ended: Bool, _ size: CGSize) {
+        func updated(_ drag: EditorInput.Drag, _ previous: CutoutStroke?) -> CutoutStroke {
             func pixel(_ location: CGPoint) -> CGPoint {
                 let p = CutoutStroke.point(location, canvas: size, image: imageSize)
                 return pixels == 1 ? CGPoint(x: floor(p.x) + 0.5, y: floor(p.y) + 0.5) : p
@@ -448,18 +477,11 @@ private struct ImageEditor: View {
             if value.points.last != point { value.points.append(point) }
             return value
         }
-        return DragGesture(minimumDistance: 0)
-            .updating($dragging) { _, active, _ in active = true }
-            .onChanged { drag in
-                cursor = drag.location
-                stroke = updated(drag, stroke)
-            }
-            .onEnded { drag in
-                let completed = updated(drag, stroke)
-                stroke = nil
-                history.groupChanges(false)
-                history.edit { $0.strokes.append(completed) }
-            }
+        if !ended { stroke = updated(drag, stroke); return }
+        let completed = updated(drag, stroke)
+        stroke = nil
+        history.groupChanges(false)
+        history.edit { $0.strokes.append(completed) }
     }
 
     private func cancelRemoval() {
@@ -501,11 +523,11 @@ private struct ImageEditor: View {
         }.clipped()
     }
 
-    private func drawing(_ size: CGSize) -> some Gesture {
+    private func drawing(_ drag: EditorInput.Drag, _ ended: Bool, _ size: CGSize) {
         func unit(_ p: CGPoint) -> CGPoint {
             CGPoint(x: min(1, max(0, p.x / size.width)), y: min(1, max(0, p.y / size.height)))
         }
-        func mark(_ drag: DragGesture.Value, previous: Mark?) -> Mark {
+        func mark(_ drag: EditorInput.Drag, previous: Mark?) -> Mark {
             var result = Mark(tool: tool, start: unit(drag.startLocation), end: unit(drag.location), color: color, text: label)
             if tool == .blur {
                 result.filter = blurFilter
@@ -517,21 +539,17 @@ private struct ImageEditor: View {
             }
             return result
         }
-        return DragGesture(minimumDistance: 0)
-            .updating($dragging) { _, active, _ in active = true }
-            .onChanged { drag in draft = mark(drag, previous: draft) }
-            .onEnded { drag in
-                typing = false
-                let m = mark(drag, previous: draft)
-                draft = nil
-                switch tool {
-                case .blur where brush: break
-                case .text: guard !label.isEmpty else { return }
-                case .line, .arrow: guard m.start != m.end else { return }
-                default: guard !m.rect.isEmpty else { return }
-                }
-                history.edit { $0.marks.append(m) }
-            }
+        if !ended { draft = mark(drag, previous: draft); return }
+        typing = false
+        let m = mark(drag, previous: draft)
+        draft = nil
+        switch tool {
+        case .blur where brush: break
+        case .text: guard !label.isEmpty else { return }
+        case .line, .arrow: guard m.start != m.end else { return }
+        default: guard !m.rect.isEmpty else { return }
+        }
+        history.edit { $0.marks.append(m) }
     }
 
     // Snapshot the document before yielding. Only the SwiftUI overlay requires the main actor.
