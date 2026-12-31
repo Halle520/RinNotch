@@ -92,7 +92,7 @@ final class ClipImage: @unchecked Sendable {
     private static func png(from d: Data) -> Data? {
         if d.starts(with: [0x89, 0x50, 0x4E, 0x47]) { return d }
         guard let src = CGImageSourceCreateWithData(d as CFData, nil),
-              let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
+              let cg = Foreground.upright(src) else { return nil }
         let out = NSMutableData()
         guard let dst = CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(dst, cg, nil)

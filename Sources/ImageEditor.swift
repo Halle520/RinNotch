@@ -8,7 +8,7 @@ final class ImageEditorPanel: NSPanel {
 
     static func open(_ clip: ClipImage) {
         guard let data = clip.pngData(), let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+              let image = Foreground.upright(source) else {
             NSSound.beep()
             return
         }
@@ -110,13 +110,24 @@ private struct Mark {
 
 private struct ImageEditor: View {
     let original: CGImage
+    private struct PreviewKey: Equatable {
+        let effects: ImageEffects
+        let removed: Bool
+    }
     @State private var preview: CGImage?
+    @State private var previewRemoved = false
+    @State private var cutout: CGImage?
+    @State private var request: UUID?
+    @State private var removalError: String?
+    private var base: CGImage { history.current.removed ? (cutout ?? original) : original }
+    private var previewKey: PreviewKey { PreviewKey(effects: effects, removed: history.current.removed) }
     @State private var tool = MarkTool.blur
     @State private var color = Color.red
     @State private var label = ""
     private struct Document {
         var marks = [Mark]()
         var filters = ImageEffects()
+        var removed = false
     }
     @State private var history = EditHistory(Document())
     @State private var blurFilter = BlurFilter.box
@@ -127,6 +138,7 @@ private struct ImageEditor: View {
     @GestureState private var draft: Mark?
     @State private var failed = false
     @State private var copied = false
+    @State private var exporting = false
 
     private var effects: ImageEffects {
         var value = history.current.filters
@@ -144,13 +156,13 @@ private struct ImageEditor: View {
                 }.pickerStyle(.segmented).labelsHidden().frame(width: 300)
                 ColorPicker("", selection: $color, supportsOpacity: false).labelsHidden().disabled(tool == .blur)
                 Spacer()
-                Button(L("Hoàn tác", "Undo")) { history.undo() }
+                Button(L("Hoàn tác", "Undo")) { cancelRemoval(); history.undo() }
                     .keyboardShortcut(typing ? nil : KeyboardShortcut("z"))
                     .disabled(!history.canUndo)
-                Button(L("Làm lại", "Redo")) { history.redo() }
+                Button(L("Làm lại", "Redo")) { cancelRemoval(); history.redo() }
                     .keyboardShortcut(typing ? nil : KeyboardShortcut("z", modifiers: [.command, .shift]))
                     .disabled(!history.canRedo)
-                Button(L("Đặt lại", "Reset")) { history.edit { $0 = Document() } }
+                Button(L("Đặt lại", "Reset")) { cancelRemoval(); history.edit { $0 = Document() } }
             }
             if tool == .text {
                 TextField(L("Nhập chữ rồi bấm lên ảnh", "Enter text, then click the image"), text: $label).focused($typing)
@@ -175,7 +187,20 @@ private struct ImageEditor: View {
             GeometryReader { geo in
                 let scale = min(geo.size.width / CGFloat(original.width), geo.size.height / CGFloat(original.height))
                 let size = CGSize(width: CGFloat(original.width) * scale, height: CGFloat(original.height) * scale)
-                artwork(preview ?? original, draft: draft)
+                artwork(previewRemoved == history.current.removed ? (preview ?? base) : base, draft: draft)
+                    .background {
+                        if history.current.removed {
+                            Canvas { context, size in
+                                let tile: CGFloat = 12
+                                for row in 0...Int(size.height / tile) {
+                                    for col in stride(from: row % 2, through: Int(size.width / tile), by: 2) {
+                                        let rect = CGRect(x: CGFloat(col)*tile, y: CGFloat(row)*tile, width: tile, height: tile)
+                                        context.fill(Path(rect), with: .color(.white.opacity(0.12)))
+                                    }
+                                }
+                            }.clipped()
+                        }
+                    }
                     .frame(width: size.width, height: size.height)
                     .contentShape(Rectangle())
                     .gesture(drawing(size))
@@ -188,11 +213,27 @@ private struct ImageEditor: View {
                 slider(L("Nhiễu hạt", "Grain"), \.grain, 0...1)
             }
             HStack {
-                if failed { Text(L("Không thể xử lý ảnh", "Couldn’t process image")).foregroundStyle(.red) }
+                if exporting {
+                    ProgressView().controlSize(.small)
+                } else if request != nil {
+                    ProgressView().controlSize(.small)
+                    Button(L("Hủy", "Cancel"), action: cancelRemoval)
+                } else {
+                    Button {
+                        removalError = nil
+                        if cutout == nil { request = UUID() }
+                        else { toggleBackground() }
+                    } label: {
+                        Label(history.current.removed ? L("Khôi phục nền", "Restore Background") : L("Tách nền", "Remove Background"),
+                              systemImage: "person.crop.rectangle")
+                    }
+                }
+                if let removalError { Text(removalError).foregroundStyle(.orange) }
+                else if failed { Text(L("Không thể xử lý ảnh", "Couldn’t process image")).foregroundStyle(.red) }
                 if copied { Text(L("Đã chép", "Copied")).foregroundStyle(.secondary) }
                 Spacer()
-                Button(L("Lưu PNG…", "Save PNG…"), action: save).keyboardShortcut("s")
-                Button(L("Sao chép", "Copy"), action: copyImage)
+                Button(L("Lưu PNG…", "Save PNG…"), action: save).disabled(request != nil || exporting).keyboardShortcut("s")
+                Button(L("Sao chép", "Copy"), action: copyImage).disabled(request != nil || exporting)
                     .keyboardShortcut(typing ? nil : KeyboardShortcut("c"))
                     .buttonStyle(.borderedProminent)
             }
@@ -200,17 +241,49 @@ private struct ImageEditor: View {
         .padding().frame(minWidth: 720, minHeight: 440)
         .background(.black)
         .environment(\.colorScheme, .dark)
-        .task(id: effects) {
-            let snapshot = effects
+        .task(id: request) { [token = request] in
+            guard let token, token == request, !Task.isCancelled else { return }
+            let job = Task.detached(priority: .userInitiated) { [original] in
+                try Foreground.extract(original)
+            }
+            let result = await withTaskCancellationHandler {
+                await job.result
+            } onCancel: { job.cancel() }
+            guard !Task.isCancelled, request == token else { return }
+            request = nil
+            switch result {
+            case .success(let image):
+                cutout = image
+                toggleBackground()
+            case .failure(Foreground.Failure.noSubject):
+                removalError = L("Không tìm thấy chủ thể", "No subject found")
+            case .failure:
+                removalError = L("Không thể tách nền", "Couldn’t remove background")
+            }
+        }
+        .task(id: previewKey) {
+            let snapshot = previewKey
+            let input = base
             try? await Task.sleep(for: .milliseconds(80))
             guard !Task.isCancelled else { return }
-            let result = await Task.detached(priority: .userInitiated) { [original] in
-                snapshot.render(original, maxSide: 1800)
+            let result = await Task.detached(priority: .userInitiated) {
+                snapshot.effects.render(input, maxSide: 1800)
             }.value
             guard !Task.isCancelled else { return }
+            previewRemoved = snapshot.removed
             preview = result
             failed = result == nil
         }
+    }
+
+    private func cancelRemoval() {
+        request = nil
+        removalError = nil
+    }
+
+    private func toggleBackground() {
+        history.groupChanges(false)
+        history.edit { $0.removed.toggle() }
     }
 
     private func slider(_ name: String, _ key: WritableKeyPath<ImageEffects, Double>, _ range: ClosedRange<Double>) -> some View {
@@ -226,8 +299,9 @@ private struct ImageEditor: View {
         }
     }
 
-    private func artwork(_ image: CGImage, draft: Mark? = nil) -> some View {
-        ZStack {
+    private func artwork(_ image: CGImage, draft: Mark? = nil, annotations: [Mark]? = nil) -> some View {
+        let marks = annotations ?? self.marks
+        return ZStack {
             Image(decorative: image, scale: 1).resizable()
             Canvas { context, size in
                 for mark in marks where mark.tool != .blur { mark.draw(in: &context, size: size) }
@@ -267,16 +341,45 @@ private struct ImageEditor: View {
             }
     }
 
-    private func png() -> Data? {
-        guard let filtered = effects.render(original) else { return nil }
-        let renderer = ImageRenderer(content: artwork(filtered)
-            .frame(width: CGFloat(original.width), height: CGFloat(original.height)))
-        guard let output = renderer.cgImage else { return nil }
-        return NSBitmapImageRep(cgImage: output).representation(using: .png, properties: [:])
+    // Snapshot the document before yielding. Only the SwiftUI overlay requires the main actor.
+    private func export(to url: URL?) {
+        guard !exporting, request == nil else { return }
+        exporting = true
+        removalError = nil
+        let input = base
+        let filters = effects
+        let overlay = marks.filter { $0.tool != .blur }
+        Task { @MainActor in
+            defer { exporting = false }
+            guard let filtered = await Task.detached(priority: .userInitiated, operation: {
+                filters.render(input)
+            }).value else { failed = true; return }
+            let output: CGImage
+            if overlay.isEmpty {
+                output = filtered
+            } else {
+                let renderer = ImageRenderer(content: artwork(filtered, annotations: overlay)
+                    .frame(width: CGFloat(input.width), height: CGFloat(input.height)))
+                guard let rendered = renderer.cgImage else { failed = true; return }
+                output = rendered
+            }
+            do {
+                let data = try await Task.detached(priority: .userInitiated) {
+                    guard let png = NSBitmapImageRep(cgImage: output).representation(using: .png, properties: [:])
+                    else { throw CocoaError(.fileWriteUnknown) }
+                    if let url { try png.write(to: url, options: .atomic) }
+                    return png
+                }.value
+                failed = false
+                if url == nil { putOnClipboard(data) }
+            } catch { NSApp.presentError(error) }
+        }
     }
 
-    private func copyImage() {
-        guard let data = png(), let image = ClipImage.make(data: data, persist: true),
+    private func copyImage() { export(to: nil) }
+
+    private func putOnClipboard(_ data: Data) {
+        guard let image = ClipImage.make(data: data, persist: true),
               let watcher = ClipboardWatcher.shared else { failed = true; return }
         let item = ClipItem(kind: .image(image), sourceID: Bundle.main.bundleIdentifier, sourceName: "Notcha")
         watcher.reinsert(item)
@@ -291,8 +394,6 @@ private struct ImageEditor: View {
         panel.allowedContentTypes = [.png]
         panel.nameFieldStringValue = "Notcha.png"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        guard let data = png() else { failed = true; return }
-        do { try data.write(to: url, options: .atomic); failed = false }
-        catch { NSApp.presentError(error) }
+        export(to: url)
     }
 }

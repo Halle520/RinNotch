@@ -83,7 +83,12 @@ struct ImageEffects: Equatable {
             let blurred = base.clampedToExtent().applyingFilter(filter.rawValue, parameters: [
                 kCIInputRadiusKey: max(8, side * 0.012) * scale
             ])
-            image = blurred.applyingFilter("CIBlendWithMask", parameters: [
+            // Blur color only. Restore source coverage so a cutout cannot bleed into clear pixels.
+            let covered = blurred.applyingFilter("CIColorMatrix", parameters: [
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+                "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 1)
+            ]).applyingFilter("CISourceInCompositing", parameters: [kCIInputBackgroundImageKey: base])
+            image = covered.applyingFilter("CIBlendWithMask", parameters: [
                 kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: CIImage(cgImage: bitmap)
             ]).cropped(to: bounds)
         }
