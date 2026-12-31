@@ -1281,6 +1281,9 @@ struct ClipCard: View, Equatable {
 
     @ViewBuilder private func menu(pinned: Bool) -> some View {
         Button(L("Sao chép", "Copy")) { ClipboardWatcher.shared?.restore(item) }
+        if case .image(let image) = item.kind {
+            Button(L("Sửa ảnh…", "Edit Image…")) { ImageEditorPanel.open(image) }
+        }
         Button(pinned ? L("Bỏ ghim", "Unpin") : "Ghim") { ClipboardWatcher.shared?.togglePin(item) }
         Button(L("Chuyển vào Riêng tư 🔒", "Move to Private 🔒")) { PrivateVault.shared.add(item) }
         Button(item.name == nil ? L("Đặt tên…", "Name…") : L("Đổi tên…", "Rename…")) {

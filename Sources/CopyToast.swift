@@ -175,6 +175,12 @@ struct CopyPill: View {
             preview
             if hovering {
                 HStack(spacing: 4) {
+                    if case .image(let image) = item.kind {
+                        action("pencil", L("Sửa ảnh", "Edit Image")) {
+                            t.hide()
+                            ImageEditorPanel.open(image)
+                        }
+                    }
                     action(pinned ? "pin.slash" : "pin", pinned ? L("Bỏ ghim", "Unpin") : "Ghim") { t.pin() }
                     if item.text != nil { action("character.bubble", L("Dịch", "Translate")) { t.translate() } }
                     action("trash", L("Xoá", "Delete")) { t.delete() }
