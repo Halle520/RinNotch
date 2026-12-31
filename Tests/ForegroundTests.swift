@@ -1,4 +1,4 @@
-// swiftc -O Sources/Foreground.swift Sources/ImageEffects.swift Tests/ForegroundTests.swift -o /tmp/foreground
+// swiftc -O Sources/Foreground.swift Sources/ImageEffects.swift Sources/EditorState.swift Tests/ForegroundTests.swift -o /tmp/foreground
 // Optional arguments are paths to public test images with visible subjects.
 import AppKit
 
@@ -22,7 +22,77 @@ struct ForegroundTests {
                                          count: image.width * image.height))
     }
 
+    static func corrections() throws {
+        let ctx = bitmap(80, 40)
+        let data = ctx.data!.assumingMemoryBound(to: SIMD4<UInt8>.self)
+        for i in 0..<3200 { data[i] = .init(UInt8(i % 80), UInt8(i / 80), 80, 255) }
+        data[425] = .init(22, 51, 0, 128)
+        data[426] = .zero
+        let original = ctx.makeImage()!
+        let automatic = try Foreground.refine(original, coverage: (0..<3200).map { $0 >= 1600 ? 255 : 0 })
+        let source = pixels(original), auto = pixels(automatic)
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CutoutStroke.point(CGPoint(x: x / 4, y: y / 4), canvas: CGSize(width: 20, height: 10),
+                               image: CGSize(width: 80, height: 40))
+        }
+        let keep = CutoutStroke(mode: .keep, diameter: 5, points: [point(5.5, 5.5), point(60.5, 5.5)])
+        let erase = CutoutStroke(mode: .erase, diameter: 3, points: [point(25.5, 5.5)])
+        var history = EditHistory([CutoutStroke]())
+        func render(_ side: CGFloat? = nil) -> CGImage {
+            CutoutStroke.composite(original: original, automatic: automatic,
+                                   strokes: history.current, maxSide: side)!
+        }
+        history.edit { $0.append(keep) }
+        let restored = pixels(render())
+        for i in restored.indices {
+            let x = i % 80, y = i / 80
+            let dx = x - min(60, max(5, x)), dy = y - 5
+            precondition(restored[i] == (dx*dx + dy*dy <= 6 ? source[i] : auto[i]), "Selection at \(x),\(y)")
+        }
+        let small = pixels(render(40))
+        precondition(small[2*40+10].w == 255 && small[7*40+10].w == 0)
+        history.edit { $0.append(erase) }
+        let erased = pixels(render())
+        precondition(erased[425] == .zero && erased[421] == source[421])
+        history.undo()
+        precondition(pixels(render()) == restored)
+        history.undo()
+        precondition(pixels(render()) == auto)
+        history.redo()
+        history.redo()
+        precondition(pixels(render()) == erased)
+        history.edit { $0.append(keep) }
+        precondition(pixels(render()) == restored)
+        history.edit { $0.removeAll() }
+        precondition(pixels(render()) == auto)
+        history.undo()
+        let output = ImageEffects().render(render())!
+        let png = NSBitmapImageRep(cgImage: output).representation(using: .png, properties: [:])!
+        let tiff = NSBitmapImageRep(data: png)!.tiffRepresentation(using: .lzw, factor: 0)!
+        for bytes in [png, tiff] {
+            let decoded = Foreground.upright(CGImageSourceCreateWithData(bytes as CFData, nil)!)!
+            precondition(decoded.width == 80 && decoded.height == 40)
+            let result = pixels(decoded)
+            precondition(result.map(\.w) == restored.map(\.w))
+            precondition(result[421] == source[421])
+        }
+        // A stroke leaving the canvas must not smear along the edge. Repaint
+        // just one pixel of the erased automatic foreground on a zoomed canvas.
+        let edge = CutoutStroke(mode: .erase, diameter: 3,
+                                points: [point(0.5, 30.5), point(-5, 30.5), point(-5, 39.5)])
+        let tap = CutoutStroke.point(CGPoint(x: 1.25, y: 76.25), canvas: CGSize(width: 200, height: 100),
+                                    image: CGSize(width: 80, height: 40))
+        history.edit { $0.append(edge) }
+        let clipped = pixels(render())
+        precondition(clipped[2400] == .zero && clipped[2401] == .zero && clipped[3120] == source[3120])
+        history.edit { $0.append(CutoutStroke(mode: .keep, diameter: 1, points: [tap])) }
+        let precise = pixels(render())
+        precondition(precise[2400] == source[2400] && precise[2401] == .zero)
+        print("Scaled Keep, Erase, original RGBA, stroke history, reset, PNG and TIFF passed")
+    }
+
     static func main() throws {
+        try corrections()
         // One-pixel black strand and a soft edge photographed against white.
         let ctx = bitmap(9, 2)
         let row: [UInt8] = [255, 223, 0, 127, 255, 255, 255, 255, 255]

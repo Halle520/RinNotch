@@ -35,11 +35,14 @@ final class ImageEditorPanel: NSPanel {
 }
 
 private enum MarkTool: String, CaseIterable {
+    case keep = "paintbrush", erase = "eraser"
     case blur = "drop", text = "textformat", arrow = "arrow.up.right"
     case rectangle = "rectangle", ellipse = "circle", line = "line.diagonal"
 
     var name: String {
         switch self {
+        case .keep: L("Giữ lại", "Keep")
+        case .erase: L("Xóa", "Erase")
         case .blur: L("Làm mờ vùng", "Blur")
         case .text: L("Chữ", "Text")
         case .arrow: L("Mũi tên", "Arrow")
@@ -75,6 +78,7 @@ private struct Mark {
         let width = max(size.width, size.height) / 300
         var path = Path()
         switch tool {
+        case .keep, .erase: return
         case .blur:
             if let first = points.first {
                 let d = diameter * max(size.width, size.height)
@@ -110,9 +114,19 @@ private struct Mark {
 
 private struct ImageEditor: View {
     let original: CGImage
-    private struct PreviewKey: Equatable {
+    private struct ImageSnapshot: Equatable {
         let effects: ImageEffects
         let removed: Bool
+        let strokes: [CutoutStroke]
+
+        func render(original: CGImage, automatic: CGImage?, maxSide: CGFloat? = nil) -> CGImage? {
+            if !removed { return effects.render(original, maxSide: maxSide) }
+            guard let automatic,
+                  let image = CutoutStroke.composite(original: original, automatic: automatic,
+                                                     strokes: strokes, maxSide: maxSide) else { return nil }
+            if !strokes.isEmpty && effects == ImageEffects() { return image }
+            return effects.render(image, maxSide: maxSide)
+        }
     }
     @State private var preview: CGImage?
     @State private var previewRemoved = false
@@ -120,7 +134,24 @@ private struct ImageEditor: View {
     @State private var request: UUID?
     @State private var removalError: String?
     private var base: CGImage { history.current.removed ? (cutout ?? original) : original }
-    private var previewKey: PreviewKey { PreviewKey(effects: effects, removed: history.current.removed) }
+    private var snapshot: ImageSnapshot {
+        ImageSnapshot(effects: effects, removed: history.current.removed, strokes: history.current.strokes)
+    }
+    private struct PreviewRequest: Equatable {
+        let document: ImageSnapshot
+        let painting: Bool
+    }
+    // GestureState resets before onEnded on some macOS releases. Keep the
+    // sampled path through mouse-up and use GestureState only for cancellation.
+    @GestureState private var dragging = false
+    @State private var stroke: CutoutStroke?
+    @State private var cursor: CGPoint?
+    @State private var showOriginal = false
+    @State private var correctionSize = 0.04
+    private var correcting: Bool { history.current.removed && (tool == .keep || tool == .erase) }
+    private var imageSize: CGSize { CGSize(width: original.width, height: original.height) }
+    private var longSide: CGFloat { max(imageSize.width, imageSize.height) }
+    private var pixels: CGFloat { max(1, (correctionSize * longSide).rounded()) }
     @State private var tool = MarkTool.blur
     @State private var color = Color.red
     @State private var label = ""
@@ -128,6 +159,7 @@ private struct ImageEditor: View {
         var marks = [Mark]()
         var filters = ImageEffects()
         var removed = false
+        var strokes = [CutoutStroke]()
     }
     @State private var history = EditHistory(Document())
     @State private var blurFilter = BlurFilter.box
@@ -135,7 +167,7 @@ private struct ImageEditor: View {
     @State private var diameter = 0.06
     @FocusState private var typing: Bool
     private var marks: [Mark] { history.current.marks }
-    @GestureState private var draft: Mark?
+    @State private var draft: Mark?
     @State private var failed = false
     @State private var copied = false
     @State private var exporting = false
@@ -149,12 +181,17 @@ private struct ImageEditor: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                Picker("", selection: $tool) {
-                    ForEach(MarkTool.allCases, id: \.self) { mode in
-                        Image(systemName: mode.rawValue).help(mode.name).accessibilityLabel(mode.name).tag(mode)
+                HStack(spacing: 3) {
+                    ForEach(MarkTool.allCases.filter { $0 != .keep && $0 != .erase }, id: \.self) { mode in
+                        Button { tool = mode } label: {
+                            Image(systemName: mode.rawValue).frame(width: 20)
+                        }
+                        .help(mode.name).accessibilityLabel(mode.name)
+                        .buttonStyle(.borderedProminent)
+                        .tint(tool == mode ? Color.accentColor : .gray.opacity(0.4))
                     }
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 300)
-                ColorPicker("", selection: $color, supportsOpacity: false).labelsHidden().disabled(tool == .blur)
+                }
+                ColorPicker("", selection: $color, supportsOpacity: false).labelsHidden().disabled(tool == .blur || correcting)
                 Spacer()
                 Button(L("Hoàn tác", "Undo")) { cancelRemoval(); history.undo() }
                     .keyboardShortcut(typing ? nil : KeyboardShortcut("z"))
@@ -164,7 +201,13 @@ private struct ImageEditor: View {
                     .disabled(!history.canRedo)
                 Button(L("Đặt lại", "Reset")) { cancelRemoval(); history.edit { $0 = Document() } }
             }
-            if tool == .text {
+            if history.current.removed { correctionControls }
+            if correcting {
+                Text(tool == .keep
+                     ? L("Tô để giữ chi tiết từ ảnh gốc", "Paint to recover details from the original")
+                     : L("Tô để xóa thành vùng trong suốt", "Paint to erase to transparency"))
+                    .foregroundStyle(.secondary)
+            } else if tool == .text {
                 TextField(L("Nhập chữ rồi bấm lên ảnh", "Enter text, then click the image"), text: $label).focused($typing)
             } else if tool == .blur {
                 HStack(spacing: 12) {
@@ -184,28 +227,7 @@ private struct ImageEditor: View {
             } else {
                 Text(tool.name + " · " + L("Kéo trên ảnh", "Drag on the image")).foregroundStyle(.secondary)
             }
-            GeometryReader { geo in
-                let scale = min(geo.size.width / CGFloat(original.width), geo.size.height / CGFloat(original.height))
-                let size = CGSize(width: CGFloat(original.width) * scale, height: CGFloat(original.height) * scale)
-                artwork(previewRemoved == history.current.removed ? (preview ?? base) : base, draft: draft)
-                    .background {
-                        if history.current.removed {
-                            Canvas { context, size in
-                                let tile: CGFloat = 12
-                                for row in 0...Int(size.height / tile) {
-                                    for col in stride(from: row % 2, through: Int(size.width / tile), by: 2) {
-                                        let rect = CGRect(x: CGFloat(col)*tile, y: CGFloat(row)*tile, width: tile, height: tile)
-                                        context.fill(Path(rect), with: .color(.white.opacity(0.12)))
-                                    }
-                                }
-                            }.clipped()
-                        }
-                    }
-                    .frame(width: size.width, height: size.height)
-                    .contentShape(Rectangle())
-                    .gesture(drawing(size))
-                    .position(x: geo.size.width / 2, y: geo.size.height / 2)
-            }.background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+            editingCanvas
             HStack(spacing: 18) {
                 slider(L("Độ bão hòa", "Saturation"), \.saturation, 0...2)
                 slider(L("Sắc độ", "Hue"), \.hue, -Double.pi...Double.pi)
@@ -261,19 +283,131 @@ private struct ImageEditor: View {
                 removalError = L("Không thể tách nền", "Couldn’t remove background")
             }
         }
-        .task(id: previewKey) {
-            let snapshot = previewKey
-            let input = base
-            try? await Task.sleep(for: .milliseconds(80))
-            guard !Task.isCancelled else { return }
-            let result = await Task.detached(priority: .userInitiated) {
-                snapshot.effects.render(input, maxSide: 1800)
-            }.value
-            guard !Task.isCancelled else { return }
-            previewRemoved = snapshot.removed
-            preview = result
-            failed = result == nil
+        .onChange(of: history.current.removed) { _, removed in
+            tool = removed ? .keep : .blur
+            showOriginal = false
         }
+        .task(id: PreviewRequest(document: snapshot, painting: stroke != nil)) {
+            let document = snapshot
+            let automatic = cutout
+            let painting = stroke != nil
+            if !painting && !correcting { try? await Task.sleep(for: .milliseconds(80)) }
+            // Sample the latest path after each frame. Cancelling on every mouse
+            // move can starve the preview when filters take longer than one event.
+            var last: CutoutStroke?
+            repeat {
+                guard !Task.isCancelled else { return }
+                let current = stroke
+                if painting && current == last {
+                    try? await Task.sleep(for: .milliseconds(16))
+                    continue
+                }
+                last = current
+                let frame = ImageSnapshot(effects: document.effects, removed: document.removed,
+                                          strokes: document.strokes + (current.map { [$0] } ?? []))
+                let job = Task.detached(priority: .userInitiated) { [original] in
+                    frame.render(original: original, automatic: automatic, maxSide: 1800)
+                }
+                let result = await withTaskCancellationHandler { await job.value } onCancel: { job.cancel() }
+                guard !Task.isCancelled else { return }
+                previewRemoved = frame.removed
+                preview = result
+                failed = result == nil
+            } while painting
+        }
+    }
+
+    private var editingCanvas: some View {
+        GeometryReader { geo in
+            let scale = min(geo.size.width / CGFloat(original.width), geo.size.height / CGFloat(original.height))
+            let size = CGSize(width: CGFloat(original.width) * scale, height: CGFloat(original.height) * scale)
+            artwork(previewRemoved == history.current.removed ? (preview ?? base) : base, draft: draft)
+                .background {
+                    if correcting && showOriginal {
+                        Image(decorative: original, scale: 1).resizable().opacity(0.32)
+                    }
+                    if history.current.removed {
+                        Canvas { context, size in
+                            let tile: CGFloat = 12
+                            for row in 0...Int(size.height / tile) {
+                                for col in stride(from: row % 2, through: Int(size.width / tile), by: 2) {
+                                    let rect = CGRect(x: CGFloat(col)*tile, y: CGFloat(row)*tile, width: tile, height: tile)
+                                    context.fill(Path(rect), with: .color(.white.opacity(0.12)))
+                                }
+                            }
+                        }.clipped()
+                    }
+                }
+                .frame(width: size.width, height: size.height)
+                .contentShape(Rectangle())
+                .overlay {
+                    if correcting, let cursor {
+                        let d = pixels * scale
+                        ZStack {
+                            Circle().stroke(.black, lineWidth: 3)
+                            Circle().stroke(.white, lineWidth: 1)
+                            Image(systemName: tool == .keep ? "plus" : "minus")
+                                .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                                .shadow(color: .black, radius: 1)
+                        }.frame(width: d, height: d).position(cursor).allowsHitTesting(false)
+                    }
+                }
+                .onChange(of: dragging) { _, active in
+                    if !active { stroke = nil; draft = nil }
+                }
+                .onContinuousHover { phase in
+                    if case .active(let point) = phase { cursor = point } else { cursor = nil }
+                }
+                .gesture(correcting ? AnyGesture(correction(size).map { _ in () }) : AnyGesture(drawing(size).map { _ in () }))
+                .position(x: geo.size.width / 2, y: geo.size.height / 2)
+        }.background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var correctionControls: some View {
+        HStack {
+            ForEach([MarkTool.keep, .erase], id: \.self) { mode in
+                Button { tool = mode } label: { Label(mode.name, systemImage: mode.rawValue) }
+                    .buttonStyle(.borderedProminent)
+                    .tint(tool == mode ? Color.accentColor : .gray.opacity(0.4))
+            }
+            if correcting {
+                Slider(value: $correctionSize, in: min(0.2, 1 / longSide)...0.3) {
+                    Text(L("Cỡ cọ", "Size"))
+                }.frame(maxWidth: 200)
+                Text("\(Int(pixels)) px").monospacedDigit()
+                Toggle(L("Hiện ảnh gốc", "Show Original"), isOn: $showOriginal)
+            }
+            Spacer()
+            Button(L("Đặt lại cọ", "Reset Brushes")) {
+                history.edit { $0.strokes.removeAll() }
+            }.disabled(history.current.strokes.isEmpty)
+        }
+    }
+
+    private func correction(_ size: CGSize) -> some Gesture {
+        func updated(_ drag: DragGesture.Value, _ previous: CutoutStroke?) -> CutoutStroke {
+            func pixel(_ location: CGPoint) -> CGPoint {
+                let p = CutoutStroke.point(location, canvas: size, image: imageSize)
+                return pixels == 1 ? CGPoint(x: floor(p.x) + 0.5, y: floor(p.y) + 0.5) : p
+            }
+            var value = previous ?? CutoutStroke(mode: tool == .keep ? .keep : .erase, diameter: pixels,
+                points: [pixel(drag.startLocation)])
+            let point = pixel(drag.location)
+            if value.points.last != point { value.points.append(point) }
+            return value
+        }
+        return DragGesture(minimumDistance: 0)
+            .updating($dragging) { _, active, _ in active = true }
+            .onChanged { drag in
+                cursor = drag.location
+                stroke = updated(drag, stroke)
+            }
+            .onEnded { drag in
+                let completed = updated(drag, stroke)
+                stroke = nil
+                history.groupChanges(false)
+                history.edit { $0.strokes.append(completed) }
+            }
     }
 
     private func cancelRemoval() {
@@ -327,10 +461,12 @@ private struct ImageEditor: View {
             return result
         }
         return DragGesture(minimumDistance: 0)
-            .updating($draft) { drag, state, _ in state = mark(drag, previous: state) }
+            .updating($dragging) { _, active, _ in active = true }
+            .onChanged { drag in draft = mark(drag, previous: draft) }
             .onEnded { drag in
                 typing = false
                 let m = mark(drag, previous: draft)
+                draft = nil
                 switch tool {
                 case .blur where brush: break
                 case .text: guard !label.isEmpty else { return }
@@ -346,13 +482,14 @@ private struct ImageEditor: View {
         guard !exporting, request == nil else { return }
         exporting = true
         removalError = nil
-        let input = base
-        let filters = effects
+        let input = original
+        let automatic = cutout
+        let document = snapshot
         let overlay = marks.filter { $0.tool != .blur }
         Task { @MainActor in
             defer { exporting = false }
             guard let filtered = await Task.detached(priority: .userInitiated, operation: {
-                filters.render(input)
+                document.render(original: input, automatic: automatic)
             }).value else { failed = true; return }
             let output: CGImage
             if overlay.isEmpty {

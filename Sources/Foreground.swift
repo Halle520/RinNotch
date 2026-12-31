@@ -99,3 +99,71 @@ enum Foreground {
         return result
     }
 }
+
+// Store paths in image coordinates relative to the top left, independent of the
+// preview resolution. Only the current render needs a bitmap, even after undo.
+struct CutoutStroke: Equatable {
+    enum Mode { case keep, erase }
+    let mode: Mode
+    let diameter: CGFloat // original pixels
+    var points: [CGPoint]
+
+    static func point(_ location: CGPoint, canvas: CGSize, image: CGSize) -> CGPoint {
+        CGPoint(x: location.x / canvas.width * image.width,
+                y: location.y / canvas.height * image.height)
+    }
+
+    static func composite(original: CGImage, automatic: CGImage, strokes: [Self],
+                          maxSide: CGFloat? = nil) -> CGImage? {
+        guard original.width == automatic.width, original.height == automatic.height else { return nil }
+        guard !strokes.isEmpty else { return automatic }
+        let bounds = CGRect(x: 0, y: 0, width: original.width, height: original.height)
+        let side = max(bounds.width, bounds.height)
+        let scale = min(1, (maxSide ?? side) / side)
+        let w = max(1, Int((bounds.width * scale).rounded()))
+        let h = max(1, Int((bounds.height * scale).rounded()))
+        func bitmap(_ image: CGImage) -> CGContext? {
+            guard let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8,
+                                          bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return context
+        }
+        guard let source = bitmap(original), let result = bitmap(automatic),
+              let input = source.data?.assumingMemoryBound(to: UInt32.self),
+              let output = result.data?.assumingMemoryBound(to: UInt32.self) else { return nil }
+        defer { withExtendedLifetime(source) {} }
+
+        // Bitmap rows already start at the top. Test pixel centers against each
+        // round-ended segment in original coordinates, including single clicks.
+        let sx = CGFloat(w) / bounds.width, sy = CGFloat(h) / bounds.height
+        for stroke in strokes {
+            guard var a = stroke.points.first else { continue }
+            let radius = stroke.diameter / 2
+            for b in stroke.points {
+                if Task.isCancelled { return nil }
+                let left = max(0, Int(floor((min(a.x, b.x) - radius) * sx)))
+                let right = min(w, Int(ceil((max(a.x, b.x) + radius) * sx)))
+                let top = max(0, Int(floor((min(a.y, b.y) - radius) * sy)))
+                let bottom = min(h, Int(ceil((max(a.y, b.y) + radius) * sy)))
+                defer { a = b }
+                guard left < right, top < bottom else { continue }
+                let dx = b.x - a.x, dy = b.y - a.y
+                let lengthSquared = dx*dx + dy*dy
+                for y in top..<bottom {
+                    let py = (CGFloat(y) + 0.5) / sy - a.y
+                    for x in left..<right {
+                        let px = (CGFloat(x) + 0.5) / sx - a.x
+                        let t = lengthSquared == 0 ? 0 : min(1, max(0, (px*dx + py*dy) / lengthSquared))
+                        let u = px - t*dx, v = py - t*dy
+                        if u*u + v*v <= radius*radius {
+                            let i = y*w + x
+                            output[i] = stroke.mode == .keep ? input[i] : 0
+                        }
+                    }
+                }
+            }
+        }
+        return result.makeImage()
+    }
+}
