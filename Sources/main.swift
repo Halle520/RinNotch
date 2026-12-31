@@ -161,6 +161,10 @@ enum Transient: Equatable {
 }
 
 struct NowPlaying: Equatable {
+    func artworkKey(bundle: String? = nil) -> MusicArtworkKey {
+        MusicArtworkKey(bundle: bundle, pid: pid, title: title, artist: artist, album: album)
+    }
+
     var title: String
     var artist: String
     var album: String
@@ -3131,7 +3135,7 @@ final class MediaWatcher {
         }
         let title = o["title"] as? String ?? ""
         guard !title.isEmpty else {
-            MediaHub.shared?.setSystem(nil, artwork: nil, artworkChanged: true)
+            MediaHub.shared?.setSystem(nil, artwork: nil)
             return
         }
         let num: (String) -> Double = { (o[$0] as? NSNumber)?.doubleValue ?? 0 }
@@ -3148,7 +3152,7 @@ final class MediaWatcher {
         )
         var art: NSImage?
         if let b64 = o["artwork"] as? String, let data = Data(base64Encoded: b64) { art = NSImage(data: data) }
-        MediaHub.shared?.setSystem(np, artwork: art, artworkChanged: art != nil)
+        MediaHub.shared?.setSystem(np, artwork: art)
     }
 }
 
@@ -3161,35 +3165,33 @@ final class MediaHub {
     static var shared: MediaHub?
     private let m: NotchModel
     private var system: NowPlaying?
-    private var systemArt: NSImage?
+    private var systemArt = MusicArtworkCache<NSImage>()
     private var app: NowPlaying?
-    private var appArt: NSImage?
+    private var appArt = MusicArtworkCache<NSImage>()
     private(set) var appBundle: String?
     private var usingApp = false
 
     init(model: NotchModel) { m = model }
 
-    func setSystem(_ np: NowPlaying?, artwork: NSImage?, artworkChanged: Bool) {
-        if let old = system, let np, old.title != np.title || old.artist != np.artist { systemArt = nil }
-        if np == nil { systemArt = nil }
-        if artworkChanged, let artwork { systemArt = artwork }
+    func setSystem(_ np: NowPlaying?, artwork: NSImage?) {
+        systemArt.select(np?.artworkKey(), artwork: artwork)
         let wasPlaying = systemIsPlaying
         system = np
         recompute()
         if wasPlaying != systemIsPlaying { AppMusicBridge.shared?.pollSoon() }
     }
 
-    func setApp(_ np: NowPlaying?, bundle: String?, artwork: NSImage?) {
-        if let old = app, let np, old.title != np.title || old.artist != np.artist { appArt = nil }
-        if np == nil { appArt = nil }
-        if let artwork { appArt = artwork }
+    @discardableResult
+    func setApp(_ np: NowPlaying?, bundle: String?) -> Int? {
+        let request = appArt.select(np?.artworkKey(bundle: bundle))
         app = np
         appBundle = np == nil ? nil : bundle
         recompute()
+        return request
     }
 
-    func setAppArtwork(_ img: NSImage) {
-        appArt = img
+    func setAppArtwork(_ img: NSImage, request: Int) {
+        appArt.receive(img, request: request)
         recompute()
     }
 
@@ -3204,7 +3206,7 @@ final class MediaHub {
         else { useApp = false }
         usingApp = useApp
         let np = useApp ? app : system
-        let art = useApp ? appArt : systemArt
+        let art = useApp ? appArt.image : systemArt.image
         if m.nowPlaying != np && !Self.sameMoment(m.nowPlaying, np) { m.nowPlaying = np }
         if m.artwork !== art { m.artwork = art }
     }
@@ -3234,7 +3236,6 @@ final class AppMusicBridge {
     private var timer: Timer?
     private var busy = false
     private var denied: Set<String> = []
-    private var lastKey: String?
 
     static let apps: [(bundle: String, name: String)] = [("com.apple.Music", "Music"), ("com.spotify.client", "Spotify")]
 
@@ -3292,14 +3293,14 @@ final class AppMusicBridge {
         guard !busy, let hub = MediaHub.shared else { return }
         // Chỉ cần hỏi khi app macOS chọn đang dừng, hoặc đang hiện Music/Spotify.
         guard !hub.systemIsPlaying || hub.showingApp else {
-            if hub.showingApp == false { hub.setApp(nil, bundle: nil, artwork: nil) }
+            if hub.showingApp == false { hub.setApp(nil, bundle: nil) }
             return
         }
         let candidates = Self.apps.filter { running($0.bundle) != nil && !denied.contains($0.bundle) }
         // Nếu chính Music/Spotify là app macOS đang chọn thì không cần hỏi thêm.
         let filtered = candidates.filter { running($0.bundle)?.processIdentifier != hub.systemPID }
         guard !filtered.isEmpty else {
-            hub.setApp(nil, bundle: nil, artwork: nil)
+            hub.setApp(nil, bundle: nil)
             return
         }
         busy = true
@@ -3357,23 +3358,20 @@ final class AppMusicBridge {
     private func finish(_ best: (NowPlaying, String)?) {
         guard let hub = MediaHub.shared else { return }
         guard let (np, bundle) = best else {
-            hub.setApp(nil, bundle: nil, artwork: nil)
+            hub.setApp(nil, bundle: nil)
             return
         }
-        let key = "\(bundle)|\(np.title)|\(np.artist)"
-        hub.setApp(np, bundle: bundle, artwork: nil)
-        if key != lastKey {
-            lastKey = key
-            fetchArtwork(bundle: bundle, key: key)
+        if let request = hub.setApp(np, bundle: bundle) {
+            fetchArtwork(bundle: bundle, request: request)
         }
     }
 
     /// Ảnh bìa: Music trả dữ liệu ảnh, Spotify trả đường link ảnh trên máy chủ của Spotify.
-    private func fetchArtwork(bundle: String, key: String) {
+    private func fetchArtwork(bundle: String, request: Int) {
         let apply: @Sendable (NSImage?) -> Void = { img in
             guard let img else { return }
             Task { @MainActor in
-                if self.lastKey == key { MediaHub.shared?.setAppArtwork(img) }
+                MediaHub.shared?.setAppArtwork(img, request: request)
             }
         }
         if bundle == "com.apple.Music" {

@@ -22,7 +22,22 @@ static MRSendFn gSend;
 static MRIsPlayingFn gIsPlaying;
 static MRGetPIDFn gGetPID;
 static MRSetElapsedFn gSetElapsed;
-static NSString *gLastArtKey = nil;
+// Compare in delivery order, once the player PID is available.
+static void attachArtwork(NSMutableDictionary *o, NSData *art) {
+    static NSArray *lastTrack;
+    static NSData *lastArt;
+    NSArray *track = [o[@"pid"] intValue] > 0 && [o[@"title"] length]
+        ? @[o[@"pid"], o[@"title"], o[@"artist"], o[@"album"]] : nil;
+    if (![track isEqual:lastTrack]) {
+        lastTrack = track;
+        lastArt = nil;
+    }
+    if ([o[@"title"] length] && [art isKindOfClass:[NSData class]] &&
+        art.length > 0 && art.length < 3000000 && ![art isEqualToData:lastArt]) {
+        o[@"artwork"] = [art base64EncodedStringWithOptions:0];
+        lastArt = [art copy];
+    }
+}
 
 static void writeLine(NSDictionary *obj) {
     NSData *data = [NSJSONSerialization dataWithJSONObject:obj options:0 error:nil];
@@ -44,8 +59,6 @@ static void emit(void) {
         NSMutableDictionary *o = [NSMutableDictionary dictionary];
         if (d) {
             NSString *title = clean(d[@"kMRMediaRemoteNowPlayingInfoTitle"]) ?: @"";
-            // Không còn bài nào thì quên ảnh bìa đã gửi, để bài phát lại sau đó vẫn nhận lại ảnh bìa.
-            if (title.length == 0) gLastArtKey = nil;
             NSString *artist = clean(d[@"kMRMediaRemoteNowPlayingInfoArtist"]) ?: @"";
             o[@"title"] = title;
             o[@"artist"] = artist;
@@ -56,23 +69,17 @@ static void emit(void) {
             id ts = d[@"kMRMediaRemoteNowPlayingInfoTimestamp"];
             o[@"timestamp"] = [ts isKindOfClass:[NSDate class]] ? @([(NSDate *)ts timeIntervalSince1970])
                                                                 : @([[NSDate date] timeIntervalSince1970]);
-            NSData *art = d[@"kMRMediaRemoteNowPlayingInfoArtworkData"];
-            NSString *key = [NSString stringWithFormat:@"%@|%@|%lu", title, artist, (unsigned long)art.length];
-            if ([art isKindOfClass:[NSData class]] && art.length > 0 && art.length < 3000000
-                && ![key isEqualToString:gLastArtKey ?: @""]) {
-                o[@"artwork"] = [art base64EncodedStringWithOptions:0];
-                gLastArtKey = key;
-            }
-        } else {
-            gLastArtKey = nil;
         }
+        NSData *art = d[@"kMRMediaRemoteNowPlayingInfoArtworkData"];
         void (^finish)(void) = ^{
             if (gGetPID) {
                 gGetPID(dispatch_get_main_queue(), ^(int pid) {
                     o[@"pid"] = @(pid);
+                    attachArtwork(o, art);
                     writeLine(o);
                 });
             } else {
+                attachArtwork(o, art);
                 writeLine(o);
             }
         };
