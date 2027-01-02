@@ -38,6 +38,7 @@ cp Info.plist "${APP}/Contents/Info.plist"
 # Icon app + icon thanh menu (đơn sắc, tự đổi theo nền sáng/tối)
 iconutil -c icns assets/AppIcon.iconset -o "${APP}/Contents/Resources/AppIcon.icns"
 cp assets/menubar/MenuBarIcon*.png "${APP}/Contents/Resources/"
+cp assets/donate-qr.png "${APP}/Contents/Resources/"
 cp LICENSE "${APP}/Contents/Resources/LICENSE"
 
 # Trình đọc "Đang phát" (chạy qua /usr/bin/perl, xem Helper/rinmedia.m)

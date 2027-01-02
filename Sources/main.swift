@@ -1263,6 +1263,12 @@ struct ExpandedView: View {
                     AppDelegate.shared?.controller.collapse()
                     AppDelegate.shared?.showTips(topic)
                 }
+                if m.recording == nil {
+                    NotchIconButton(symbol: "heart.fill", tint: .pink, name: L("Ủng hộ", "Donate"), tagAlignment: .bottomTrailing) {
+                        AppDelegate.shared?.controller.collapse()
+                        AppDelegate.shared?.showDonate()
+                    }
+                }
             }
             // Nhãn nổi dưới mục đang rê chuột phải vẽ đè lên phần nội dung bên dưới.
             .zIndex(1)
@@ -4027,8 +4033,8 @@ enum AppInfo {
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }
     static var build: String { Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?" }
     static let authorURL = URL(string: "https://github.com/Halle520")!
-    static let apiLatestRelease = URL(string: "https://api.github.com/repos/Halle520/RinNotch/releases/latest")!
-    static let email = "phuocrinrin@gmail.com"
+    static let apiLatestRelease = URL(string: "https://api.github.com/repos/Halle520/Notcha/releases/latest")!
+    static let authorName = "Y Nguyen"
 
     static var macOS: String {
         let v = ProcessInfo.processInfo.operatingSystemVersion
@@ -4766,9 +4772,26 @@ private struct CustomVersionCredit: View {
     var body: some View {
         HStack(spacing: 4) {
             Text(L("Bản tùy chỉnh của", "Custom version by")).foregroundStyle(.secondary)
-            Link("Halle", destination: AppInfo.authorURL).fontWeight(.semibold)
+            Link(AppInfo.authorName, destination: AppInfo.authorURL).fontWeight(.semibold)
         }
         .font(.system(size: 13))
+    }
+}
+
+private struct DonateView: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            Text(L("Ủng hộ", "Donate")).font(.title2.bold())
+            CustomVersionCredit()
+            if let card = Bundle.main.image(forResource: "donate-qr") {
+                Image(nsImage: card).resizable().interpolation(.none).scaledToFit()
+                    .frame(width: 336)
+                    .accessibilityLabel(L("Mã QR Techcombank", "Techcombank QR code"))
+            } else {
+                Text(L("Không tải được mã QR.", "Couldn’t load the QR code."))
+            }
+        }
+        .panelStyle(width: 400)
     }
 }
 
@@ -4871,20 +4894,8 @@ enum BugReport {
     }
 
     @MainActor
-    static var emailURL: URL? {
-        var c = URLComponents()
-        c.scheme = "mailto"
-        c.path = AppInfo.email
-        c.queryItems = [
-            URLQueryItem(name: "subject", value: "[Notcha \(AppInfo.version)] " + L("Báo lỗi", "Bug report")),
-            URLQueryItem(name: "body", value: template),
-        ]
-        return c.url
-    }
-
-    @MainActor
     static var githubURL: URL? {
-        var c = URLComponents(string: "https://github.com/PhuocRin/RinNotch/issues/new")
+        var c = URLComponents(string: "https://github.com/Halle520/Notcha/issues/new")
         c?.queryItems = [
             URLQueryItem(name: "title", value: L("Báo lỗi: ", "Bug: ")),
             URLQueryItem(name: "body", value: template),
@@ -4901,8 +4912,8 @@ struct BugReportView: View {
         VStack(spacing: 14) {
             Image(systemName: "ladybug.fill").font(.system(size: 32, weight: .semibold)).foregroundStyle(.orange)
             Text(L("Báo lỗi", "Report a bug")).font(.system(size: 22, weight: .bold, design: .rounded))
-            Text(L("Email và báo cáo trên GitHub được gửi đến dự án RinNotch gốc. Hãy kiểm tra nhật ký trước khi gửi.",
-                   "Email and GitHub reports go to the original RinNotch project. Review the log before sending."))
+            Text(L("Hãy kiểm tra nhật ký trước khi đăng báo cáo công khai trên GitHub của Notcha.",
+                   "Review the log before posting a public issue on Notcha’s GitHub repository."))
                 .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -4917,36 +4928,26 @@ struct BugReportView: View {
             .padding(14).frame(maxWidth: .infinity, alignment: .leading).softCard(cornerRadius: 16)
 
             GlassGroup(spacing: 10) {
-                VStack(spacing: 10) {
+                HStack(spacing: 10) {
                     Button {
-                        if let url = BugReport.emailURL { NSWorkspace.shared.open(url) }
+                        if let url = BugReport.githubURL { NSWorkspace.shared.open(url) }
                     } label: {
-                        Label(L("Gửi qua email", "Send by email"), systemImage: "envelope.fill")
-                            .font(.system(size: 13, weight: .semibold)).frame(maxWidth: .infinity).padding(.vertical, 4)
+                        Text(L("Báo trên GitHub", "Report on GitHub")).frame(maxWidth: .infinity)
                     }
-                    .glassButton(prominent: true).controlSize(.large)
+                    .glassButton()
 
-                    HStack(spacing: 10) {
-                        Button {
-                            if let url = BugReport.githubURL { NSWorkspace.shared.open(url) }
-                        } label: {
-                            Text(L("Báo trên GitHub", "Report on GitHub")).frame(maxWidth: .infinity)
-                        }
-                        .glassButton()
-
-                        Button {
-                            let pb = NSPasteboard.general
-                            pb.clearContents()
-                            pb.setString(info + "\n\n" + BugReport.log, forType: .string)
-                            ClipboardWatcher.shared?.ignore(pb.changeCount)
-                            copied = true
-                        } label: {
-                            Text(copied ? L("Đã sao chép", "Copied") : L("Sao chép kèm nhật ký", "Copy with log")).frame(maxWidth: .infinity)
-                        }
-                        .glassButton()
+                    Button {
+                        let pb = NSPasteboard.general
+                        pb.clearContents()
+                        pb.setString(info + "\n\n" + BugReport.log, forType: .string)
+                        ClipboardWatcher.shared?.ignore(pb.changeCount)
+                        copied = true
+                    } label: {
+                        Text(copied ? L("Đã sao chép", "Copied") : L("Sao chép kèm nhật ký", "Copy with log")).frame(maxWidth: .infinity)
                     }
-                    .font(.system(size: 12)).controlSize(.large)
+                    .glassButton()
                 }
+                .font(.system(size: 12)).controlSize(.large)
             }
         }
         .panelStyle()
@@ -4955,7 +4956,7 @@ struct BugReportView: View {
 
 // MARK: - Cập nhật
 
-/// Kiểm tra gói cập nhật có đúng do Phước Rin phát hành không. Khoá bí mật tương ứng nằm trong secret RINNOTCH_SIGNING.
+/// Xác minh chữ ký gói cập nhật bằng khoá công khai đã ghim.
 enum UpdateSecurity {
     static let publicKeyBase64 = "S3XMA/KizwoiAT7mflAuiYRpD1jWsP3wJRch5GWgxlA="
 
@@ -5151,6 +5152,15 @@ final class Updater: ObservableObject {
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            // GitHub returns 404 until the fork publishes its first release.
+            if code == 404 && lastFound == nil {
+                failRetryCount = 0
+                failRetryWork?.cancel()
+                Prefs.lastUpdateCheck = Date()
+                if !background { state = .upToDate }
+                onChange?()
+                return
+            }
             guard code == 200 else {
                 loggedCode = true
                 let hint: String = (code == 403 || code == 429) ? " (giới hạn lượt hỏi)" : ""
@@ -5441,6 +5451,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var updateTimer: Timer?
 
     lazy var settingsPanel = Panel { AnyView(SettingsView()) }
+    private lazy var donatePanel = Panel { AnyView(DonateView()) }
     lazy var aboutPanel = Panel { AnyView(AboutView()) }
     lazy var tipsPanel = Panel { AnyView(TipsView()) }
     lazy var welcomePanel = Panel { AnyView(WelcomeView()) }
@@ -5625,6 +5636,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(item(L("Chào mừng", "Welcome"), #selector(showWelcome)))
         menu.addItem(item(L("Mẹo dùng", "Tips"), #selector(showTipsAction)))
+        menu.addItem(item(L("Ủng hộ…", "Donate…"), #selector(showDonate)))
         menu.addItem(item(L("Giới thiệu Notcha", "About Notcha"), #selector(showAbout)))
         menu.addItem(item(L("Báo lỗi…", "Report a Bug…"), #selector(showBug)))
         menu.addItem(item(L("Sao chép nhật ký chẩn đoán", "Copy Diagnostic Log"), #selector(copyDiag)))
@@ -5664,6 +5676,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LibraryWindow.shared.show(model)
     }
     @objc func showLibraryAction() { showLibrary(model.libraryTab) }
+    @objc func showDonate() { donatePanel.show() }
     @objc func showAbout() { aboutPanel.show() }
     @objc func showTipsAction() { showTips(.start) }
     @objc func showWelcome() { welcomePanel.show() }

@@ -33,7 +33,7 @@
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Notcha lưu ghi chú nhanh vào app Notes, và hỏi Apple Music, Spotify đang phát bài gì để hiện trên tai thỏ.</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>Phước Rin</string>
+	<string>Notcha by Y Nguyen (https://github.com/Halle520) · Original RinNotch © Phước Rin</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
